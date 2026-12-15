@@ -2,7 +2,7 @@ const {ethers:e,fhevm}=require("hardhat");
 const {FhevmType}=require("@fhevm/hardhat-plugin");
 const {expect}=require("chai");
 
-describe("Player-funded Ranked",function(){
+for(const version of [6,7])describe("Player-funded Ranked v"+version,function(){
  let arena,factory,backing,wrapper,m,economy,funding,keeper,observer,players,readers;
  const entry=32500000n;
  const deploy=async(name,libraries={},...args)=>{
@@ -11,7 +11,7 @@ describe("Player-funded Ranked",function(){
  };
  before(async function(){
   const {boardFor,economyFor,fundingFor}=await import('../public/openings.mjs');
-  const config={version:6,humans:2,npcs:0,rounds:30,seed:42};
+  const config={version,funding:"players",humans:2,npcs:0,rounds:30,seed:42};
   [keeper,observer,...players]=await e.getSigners();readers=players.slice(2,4);players=players.slice(0,2);
   m=boardFor(config);economy=economyFor(config);funding=fundingFor(config);
   const board=await deploy("RankBoard"),puzzle=await deploy("RankSecrets");
@@ -20,13 +20,13 @@ describe("Player-funded Ranked",function(){
   const awards=await deploy("RankAwards"),entries=await deploy("RankEntry");
   backing=await deploy("TestBackingToken",{},18);
   wrapper=await deploy("ShieldUnshieldProbe",{},backing.target);
-  arena=await deploy("FundedArenaFixture",{RankBoard:board.target,RankCombat:combat.target,
+  arena=await deploy(version===7?"UnifiedArenaFixture":"FundedArenaFixture",{RankBoard:board.target,RankCombat:combat.target,
    Settlement:settlement.target,RankAwards:awards.target,RankEntry:entries.target},keeper.address,wrapper.target);
   factory=await deploy("GameFactory",{},arena.target);
  });
  async function create(id){
-  await factory.create(e.id(id),players.map(a=>a.address),readers.map(a=>a.address),observer.address,
-   Uint8Array.from(m.cells.flat(),v=>v+32),Uint8Array.from(m.homes),30);
+  await factory[version===7?'createV7':'create'](e.id(id),players.map(a=>a.address),readers.map(a=>a.address),observer.address,
+   Uint8Array.from(m.cells.flat(),v=>v+32),Uint8Array.from(m.homes),30,...(version===7?[2]:[]));
   return arena.attach(await factory.matches(e.id(id)));
  }
  async function shield(wallet,amount,target=wallet.address){

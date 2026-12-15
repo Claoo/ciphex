@@ -11,7 +11,7 @@ import {sessionData} from './public/auth.mjs';
 assert.equal(process.env.ISOLATED_LOBBY_TEST,'1');
 const id='ranked-withdrawal-recovery';
 const match=Wallet.createRandom().address;
-const config={version:6,humans:2,npcs:0,rounds:30,seed:42,funding:'players'};
+const config={version:process.argv.includes('--v7')?7:6,humans:2,npcs:0,rounds:30,seed:42,funding:'players'};
 const receipt={label:'act 0',block:100,hash:'0x'+'a'.repeat(64),status:1};
 const map=boardFor(config),owners=[...map.initial];
 const humans=Array.from({length:2},()=>Wallet.createRandom());
@@ -31,7 +31,7 @@ const checkpoint={match,stage:'private',since:now,changed:now,history:[],address
   auth:{session:humans[1].address,expiry:Math.floor(now/1000)+3600,signature:'0x'}},
 };
 
-const abi=new Interface(JSON.parse(await readFile(new URL('./compiled/RankArena.sol/RankArenaV6.json',import.meta.url))).abi);
+const abi=new Interface(JSON.parse(await readFile(new URL('./compiled/RankArena.sol/RankArenaV'+config.version+'.json',import.meta.url))).abi);
 const accountAbi=new Interface(['function epoch() view returns(uint256)']);
 const decrypts=[];
 const provider={
@@ -95,7 +95,8 @@ const {ticket}=await post('login',{seat,auth,challenge,proof:await human.signMes
 assert(ticket);
 for(let attempt=0;attempt<80;attempt++){
  const publicState=await post('view');
- if(wrongState&&publicState.pause?.includes('Review required')){
+ if(wrongState&&publicState.pause==='Waiting for setup review'){
+  assert.equal(publicState.stage,'private');
   assert.equal(publicState.frames.length,1);assert.deepEqual(decrypts,[]);assert.deepEqual(broadcasts,[]);
   console.log('Inconsistent withdrawal checkpoint rejected without reading or sending data.');
   process.exit(0);

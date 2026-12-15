@@ -4,14 +4,14 @@ import {readFile,mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {ethers as e} from 'ethers';
 import {payer,mock,wrap,verifyPayment,bankPath} from '../arena/treasury.mjs';
-import {readRecord,writeRecord,newProvider} from '../arena/chain.mjs';
+import {readRecord,writeRecord,newProvider,keeperWallet} from '../arena/chain.mjs';
 import {checkFundingTurn} from '../arena/funding.mjs';
 import {outstanding,projection} from '../arena/capacity.mjs';
 import {makeClient} from '../dist/client.js';
 import {decide,label} from './public/rules.mjs';
 import {linkedFactory} from '../arena/deployment.mjs';
 import {serialQueue} from '../arena/capacity.mjs';
-import {arenaModel,deploymentSteps,reusedLibraries,retreatReuse,fundedReuse,provision,deploymentArgs} from './provision.mjs';
+import {arenaModel,creationCall,unifiedReuse,deploymentSteps,reusedLibraries,retreatReuse,fundedReuse,provision,deploymentArgs} from './provision.mjs';
 import {finishStatus} from './finish.mjs';
 import {isOpening,economyFor,fundingFor,playerFunded,boardFor,roundAt,seedPlan} from './public/openings.mjs';
 import {observe,tactical} from './tactics.mjs';
@@ -19,7 +19,10 @@ import {publicationHandle} from './publication.mjs';
 import {confirmedKmsRetry} from './kms-retry.mjs';
 import {verifyActRetry} from './act-recovery.mjs';
 import {englishReason} from './archived-reason.mjs';
-import {sessionData,orderHash,cancellation} from './public/auth.mjs';
+import {sessionData,orderHash,cancellation,guestProof} from './public/auth.mjs';
+import {newGuestLink,bindGuest} from './guest.mjs';
+import {matchBudget} from './admission.mjs';
+import {confirmedPayment,gasPaymentTag,wrapPaymentData} from './link-funding.mjs';
 
 import {check,random,update,present,createRoom,lookup,startMessage} from './rooms.mjs';
 const organizers=new Set((process.env.CIPHEX_ORGANIZERS??'').split(',').map(s=>s.trim()).filter(Boolean).map(e.getAddress));
@@ -28,12 +31,15 @@ const credits=mock&&wrap?{backing:mock,wrapper:wrap,
 const bots=['Ares','Atlas','Vega','Mira','Helios','Nova','Iris','Rigel'];
 const rollout=serialQueue(),manifests={
  3:'/secrets/ranked-v3-deployment.json',4:'/secrets/ranked-v4-deployment.json',5:'/secrets/ranked-v5-deployment.json',
- 6:'/secrets/ranked-v6-deployment.json',
+ 6:'/secrets/ranked-v6-deployment.json',7:'/secrets/ranked-v7-deployment.json',
 };
 const directory='/secrets/ranked-lobby.json';
 let rooms=await readRecord(directory,[]);
 function registration(room){
- return {id:room.id,maker:room.maker,users:room.seats.map(s=>s.address),config:room.config,gasWei:room.gasWei,rankedStake:fundingFor(room.config).sponsored};
+ const prepaidGas=room.config.funding==='maker';
+ assert(!prepaidGas||room.checkout?.confirmed);
+ return {id:room.id,maker:room.maker,users:room.seats.map(s=>s.address),config:room.config,gasWei:room.gasWei,
+  prepaidGas,rankedStake:prepaidGas?0:fundingFor(room.config).sponsored};
 }
 export const entries=rooms.filter(r=>r.state==='started').map(registration);
 const retired=new Set(await readRecord('/matches/retired.json',[]));
@@ -42,7 +48,7 @@ const tables=new Map();
 export async function execute(job){return tables.get(job.entry.id).execute(job)}
 const provider=newProvider(),rpc=provider._getConnection().url;
 const artifacts={};
-for(const name of ['RankBoard','RankSecrets','RankCombat','Settlement','RankAwards','RankEntry','RankArena','RankArenaOpen','RankArenaV3','RankArenaV4','RankArenaV5','RankArenaV6','GameFactory','GameAccount','NpcController']){
+for(const name of ['RankBoard','RankSecrets','RankCombat','Settlement','RankAwards','RankEntry','RankArena','RankArenaOpen','RankArenaV3','RankArenaV4','RankArenaV5','RankArenaV6','RankArenaV7','GameFactory','GameAccount','NpcController']){
  const src=name.startsWith('RankArena')?'RankArena':['GameAccount','NpcController'].includes(name)?'GameFactory':name;
  artifacts[name]=JSON.parse(await readFile(new URL('./compiled/'+src+'.sol/'+name+'.json',import.meta.url)));
 }
@@ -53,11 +59,13 @@ async function makeTable(entry,submit){
 const {id,users,config}=entry,folder='/secrets/'+id,file=folder+'/state.json';
 const prizes=config.version>=4;
 const ownFunds=playerFunded(config),funding=fundingFor(config);
+const makerFunds=config.funding==='maker';
 const model=arenaModel(config.version);
 const h=config.humans,n=h+config.npcs;
 const m=boardFor(config),economy=economyFor(config),amount=e.parseEther(String(funding.sponsored));
 assert.equal(users.length,h);
-const names=[...users.map(address=>address.slice(0,5)+'…'+address.slice(-3)),...bots.slice(0,config.npcs)];
+assert(!config.guest||h===1&&!ownFunds&&users[0]===payer);
+const names=[...users.map(address=>config.guest?'Guest':address.slice(0,5)+'…'+address.slice(-3)),...bots.slice(0,config.npcs)];
 const now=()=>Date.now(),hash=e.id(id);
 await mkdir(folder,{recursive:true,mode:0o700});
 let s=await readRecord(file);
@@ -95,7 +103,8 @@ async function execute({entry:job,req,provider,ledger,asset,wrapper}){
     if(err.message==='Keeper gas funding or budget limit'){
      const estimate=await provider.estimateGas({from:payer,data:tx.data,value:0n});
      const limit=(estimate*(estimate>13400000n?115n:125n)+99n)/100n;
-     if(limit>16777216n)throw Error('Deployment gas limit '+limit+' exceeds 16777216');
+     const ceiling=req.name==='RankArenaV7'?30000000n:16777216n;
+     if(limit>ceiling)throw Error('Deployment gas limit '+limit+' exceeds '+ceiling);
     }
     throw err;
    }
@@ -107,7 +116,8 @@ async function execute({entry:job,req,provider,ledger,asset,wrapper}){
   if(!ledger.recorded(id+':shield')){
    checkFundingTurn(outstanding(ledger.receipts()),id);
    if(!ledger.recorded(id+':approve')){
-    assert(await asset.balanceOf(payer)>=amount);assert.equal(await asset.allowance(payer,wrap),0n);
+    check(await asset.balanceOf(payer)>=amount,'The sponsor has insufficient test backing.');
+    assert.equal(await asset.allowance(payer,wrap),0n);
     await ledger.invoke(id+':approve',asset,'approve',[wrap,amount]);
    }
    const tx=await ledger.invoke(id+':shield',wrapper,'wrap',[s.match,amount]);
@@ -237,7 +247,13 @@ async function setup(){
   Object.assign(address,existing.addresses);
  }else if(config.version>=3){
   const base={};
-  if(prizes){
+  if(config.version===7){
+   // Never reuse another version's factory, arena or manifest owner.
+   const prior=(await readRecord(manifests[6]))?.addresses;
+   if(prior)for(const name of unifiedReuse){
+    if(prior[name]){assert(e.isAddress(prior[name]));base[name]=prior[name]}
+   }
+  }else if(prizes){
    const v3=await readRecord(manifests[3]);
    const v4=config.version>=5?await readRecord(manifests[4]):null;
    const v5=ownFunds?await readRecord(manifests[5]):null;
@@ -271,17 +287,20 @@ async function setup(){
   assert.equal(await factory.model(),address[model]);
   assert.equal(await factory.keeper(),payer);
  }
- const create=await invoke('create',factory,'create',[hash,users,readers.slice(0,n),readers[n],Uint8Array.from(m.cells.flat(),v=>v+32),Uint8Array.from(m.homes),config.rounds]);
+ const creation=creationCall(config,hash,users,readers.slice(0,n),readers[n],m);
+ const create=await invoke('create',factory,creation.method,creation.args);
  const snap={blockTag:create.block};
  s.match=await factory.matches(hash,snap);assert.notEqual(s.match,e.ZeroAddress);
  game=gameAt(s.match);
+ if(config.version===7)assert.equal(Number(await game.fundingMode(snap)),creation.mode,'Unexpected funding mode');
  assert.equal(await game.stake(snap),BigInt(economy.stake*1e6));
  s.accounts=await Promise.all(names.map((_,i)=>game.accounts(i,snap)));
  assert.equal(new Set(s.accounts).size,n);
  for(let i=0;i<h;i++)assert.equal(await at('GameAccount',s.accounts[i]).owner(snap),users[i]);
  for(let i=h;i<n;i++)assert.equal(await at('NpcController',s.accounts[i]).game(snap),s.match);
  if(ownFunds&&!recorded('confirm deposits')&&!await depositsReady())return;
- if(!recorded('shield')){
+ if(makerFunds&&!s.makerBacking){stage('maker backing');await save();return}
+ if(!makerFunds&&!recorded('shield')){
   stage('shield');await save();journal=await submit(entry,{op:'fund',target:s.match});
  }
  for(const {offset,size} of seedPlan(m)){
@@ -460,6 +479,7 @@ async function run(){
   else if(!master)master=await makeClient(rpc);
   if(!s.frames.length){
    if(await tryCancel())return;
+   if(s.stage==='maker backing')return;
    if(s.stage==='deposits'){setTimeout(run,5000);return}
    throw Error('Waiting for setup');
   }
@@ -482,7 +502,7 @@ async function run(){
     setTimeout(run,retry.delay);
    }else pause='Order confirmed. Result publication is paused for review. '+retry.reason+'.';
   }else if(msg.startsWith('Deployment gas limit ')){
-   pause='Deployment exceeds the 16,777,216 gas limit. Match setup is paused.';
+   pause=msg+'. Match setup is paused.';
   }else if(msg==='Pending nonce not synchronized'){
    pause='Waiting for the gas wallet nonce to sync. Please wait.';setTimeout(run,12000)
   }else if(msg==='Publication step advanced outside the local journal'){
@@ -495,19 +515,84 @@ async function run(){
    const wait=5000*2**actRetries++;
    pause='Sepolia rejected the order estimate. Checking the match state and retrying in '+wait/1000+' s.';
    setTimeout(run,wait);
-  }else if(/budget/i.test(msg)){pause='Checking the budget and gas estimate again in 30 s.';setTimeout(run,30000)}
+  }else if(msg==='The sponsor has insufficient test backing.'){pause='Sponsor test credits needed';setTimeout(run,30000)}
+  else if(/budget/i.test(msg)){pause='Checking the budget and gas estimate again in 30 s.';setTimeout(run,30000)}
   else if(/[Rr]evert|mismatch|nonce|assert/i.test(msg)||err.code==='ERR_ASSERTION'){
    if(s.stage.startsWith('publish '))pause='Order confirmed. Result publication is paused for review.';
    else if(msg==='Order retry state mismatch')pause='The order is paused. The Sepolia state differs from the transaction log.';
    else if(s.stage.startsWith('act ')&&err.code==='CALL_EXCEPTION')
     pause='Sepolia repeatedly rejected the order estimate without a reason. The order is paused.';
-   else pause='Review required · transactions paused';
+   else pause='Waiting for setup review';
   }
   else setTimeout(run,12000);
  }finally{busy=false}
 }
 
 const tickets=new Map();
+const guestFile=folder+'/guest.json',guestQueue=serialQueue();
+let guest=config.guest?await readRecord(guestFile):null;
+const makerPaymentFile=folder+'/maker-payment.json';
+let makerPayment=makerFunds?await readRecord(makerPaymentFile):null;
+const guestReady=()=>config.guest&&s.frames.length>0&&recorded('open')&&(makerFunds?s.makerBacking:recorded('shield'))&&
+ !s.frames.at(-1).ended&&!recorded('cancel')&&!agreed();
+function fundGuest(actor,hash){
+ return guestQueue(async()=>{
+  check(makerFunds&&actor===entry.maker,'This room is not waiting for your game funding.');
+  if(s.makerBacking)return {ok:true};
+  check(s.stage==='maker backing'&&!busy,'This room is not waiting for your game funding.');
+  check(typeof hash==='string'&&/^0x[0-9a-f]{64}$/i.test(hash),'Enter a valid Sepolia transaction hash.');
+  const expected={from:actor,to:wrap,value:0n,data:wrapPaymentData(s.match,amount)};
+  const replacement=makerPayment?.hash&&makerPayment.hash!==hash;
+  let payment=replacement?await confirmedPayment(provider,hash,expected):null;
+  check(!replacement||payment,'Enter a confirmed replacement transaction for this game.');
+  if(makerPayment?.hash!==hash){makerPayment={hash};await writeRecord(makerPaymentFile,makerPayment)}
+  try{
+   payment??=await confirmedPayment(provider,hash,expected);
+   if(!payment)return {pending:true};
+   verifyPayment(await provider.getTransactionReceipt(payment.hash),actor,wrap,amount);
+  }catch(err){
+   if(!/^(The payment reverted|This transaction does not match)/.test(err.message))throw err;
+   makerPayment={error:err.message};await writeRecord(makerPaymentFile,makerPayment);
+   throw err;
+  }
+  s.makerBacking=payment;
+  await save();void run();
+  return {ok:true};
+ });
+}
+function issueGuest(actor){
+ return guestQueue(async()=>{
+  check(actor===entry.maker&&guestReady(),'The guest link is available to the organizer once the match opens.');
+  const {link,record}=newGuestLink(guest);
+  await writeRecord(guestFile,record);guest=record;
+  return {link};
+ });
+}
+function claimGuest({link,challenge,proof}){
+ return guestQueue(async()=>{
+  check(guestReady(),'This guest match is not open.');
+  check(typeof challenge==='string'&&/^\d{13}$/.test(challenge)&&Math.abs(now()-Number(challenge))<60000,'The guest request expired.');
+  const session=e.verifyMessage(guestProof(id,challenge),proof);
+  check(session!==payer,'Use a browser session key for the guest seat.');
+  const bound=bindGuest(guest,link,session);
+  const epoch=await sessionEpoch(0);
+  for(const [ticket,{auth}] of tickets){
+   if(auth.session===session&&auth.epoch===epoch&&auth.expiry*1000>now()+60000)return {ticket,epoch};
+  }
+  const expiry=Math.floor(now()/1000)+7*86400-300;
+  const owner=await keeperWallet();
+  assert.equal(owner.address,payer);
+  const a=sessionData(s.accounts[0],s.match,0,session,expiry,epoch);
+  const signature=await owner.signTypedData(a.domain,a.types,a.value);
+  if(bound!==guest){await writeRecord(guestFile,bound);guest=bound;}
+  return {ticket:openTicket(0,{session,epoch,expiry,signature}),epoch};
+ });
+}
+function openTicket(seat,auth){
+ const ticket=e.hexlify(e.randomBytes(32));
+ for(const [key,value] of tickets)if(value.auth.expiry*1000<=now()||config.guest&&value.auth.session===auth.session)tickets.delete(key);
+ tickets.set(ticket,{seat,auth});return ticket;
+}
 async function sessionEpoch(seat){
  assert(Number.isInteger(seat)&&seat>=0&&seat<h&&s.accounts.length===n);
  return String(await at('GameAccount',s.accounts[seat]).epoch());
@@ -523,6 +608,10 @@ async function authSeat(auth,seat){
 function finishing(){
  return finishStatus({frame:s.frames.at(-1),order:s.pending,recorded,players:n,systems:m.cells.length,
   prizes,payoutConfirmed:Boolean(s.settlement),complete:s.stage==='complete'});
+}
+function canRetrySetup(seat){
+ return seat>=0&&Boolean(pause)&&!busy&&!lock&&!agreed()&&!s.pending&&s.frames.length===0&&
+  /^(create|shield|proof|private|seed \d+)$/.test(s.stage)&&!journal.some(row=>row.status===0);
 }
 function view(seat){
  if(s.stage==='cancelled')return {id,cancelled:true,refundTo:payer,hash:recorded('cancel').hash,refunds:s.refunds,names};
@@ -544,25 +633,32 @@ function view(seat){
  }:null;
  return {id,users,names,accounts:s.accounts,addresses:s.addresses,config,economy,match:s.match,since:s.since,stage:s.stage,changed:s.changed,pause,history:s.history,frames,complete,
   receipts:journal.map(({label,gasUsed,costWei,hash,observedAt,block})=>({label,gasUsed,costWei,hash,observedAt,block})),seat,
-  cancellation:cancellationStatus(),finish:finishing(),settlement:complete?s.settlement:undefined,
+  cancellation:config.guest?undefined:cancellationStatus(),finish:finishing(),settlement:complete?s.settlement:undefined,
   funding:ownFunds&&s.deposits?{token:wrap,perPlayer:funding.perPlayer,deadline:s.deposits.deadline,paid:s.deposits.paid,
    confirmed:Boolean(recorded('confirm deposits')),refundsPending:Boolean(recorded('cancel'))}:undefined,
   pendingOrder,publicOrder,
+  canRetrySetup:canRetrySetup(seat),
   canAct:!agreed()&&!pause&&s.stage==='input'&&!busy&&!s.pending&&frames.at(-1)?.slot%n===seat};
 }
 let lock=false;
 async function api(body){
+ if(body.op==='guestClaim')return claimGuest(body);
  if(body.op==='sessionEpoch')return {epoch:await sessionEpoch(body.seat)};
  if(body.op==='cancelQuote'||body.op==='cancelVote')return vote(body);
  if(body.op==='login'){
+  check(!config.guest,'Open the private guest link to join this match.');
   const {seat,auth,challenge,proof}=body;
   await authSeat(auth,seat);
   assert.equal(e.verifyMessage('Ranked login '+challenge,proof),auth.session);
   assert(Math.abs(now()-Number(challenge))<60000);
-  const ticket=e.hexlify(e.randomBytes(32));tickets.set(ticket,{seat,auth});return {ticket};
+  return {ticket:openTicket(seat,auth)};
  }
  const who=tickets.get(body.ticket),seat=who&&who.auth.expiry*1000>now()?who.seat:-1;
  if(body.op==='view')return view(seat);
+ if(body.op==='retrySetup'){
+  check(canRetrySetup(seat),'Setup is already running or needs operator review.');
+  void run();return {ok:true};
+ }
  assert(seat>=0&&body.op==='act'&&view(seat).canAct&&!lock);
  lock=true;
  try{
@@ -572,7 +668,7 @@ async function api(body){
   const kind=Number(p.kind),target=Number(p.dst),sources=Array.from(e.getBytes(p.sources));
   assert.equal(Number(index),step);assert.equal(Number(p.seat),seat);
   assert.equal(data,pack(step,seat,kind,target,sources,handles,proof));assert(kind<=4);
-  if(kind===4){await authSeat(auth,seat);assert.equal(auth.session,users[seat]);}
+  if(kind===4){check(!config.guest,'The guest seat cannot withdraw funds.');await authSeat(auth,seat);assert.equal(auth.session,users[seat]);}
   else assert(!body.exit);
   const digest=orderHash(e,s.accounts[seat],s.match,seat,data,auth.epoch??0);
   assert.equal(e.verifyMessage(e.getBytes(digest),signature),auth.session);
@@ -584,12 +680,14 @@ async function api(body){
  }finally{lock=false}
 }
 
-function summary(){
+function summary(actor){
  const f=s.frames.at(-1);
  const finish=finishing();
  return {id,names,users,config,match:s.match,stage:s.stage,since:s.since,pause,
    step:finish?.moves??f?.step??0,turn:f&&!finish?f.slot%n:null,round:f?roundAt(f.slot,s.frames[0].slot,n,config.rounds):0,
-   ...(finish&&{winner:finish.winner})};
+   ...(finish&&{winner:finish.winner}),
+   ...(config.guest&&actor===entry.maker&&{hostedGuest:true,guestReady:Boolean(guestReady()),guestClaimed:Boolean(guest?.session),
+    ...(makerFunds&&s.stage==='maker backing'&&!s.makerBacking&&{makerPayment:{token:mock,wrapper:wrap,amount:String(amount),...makerPayment}})})};
 }
 async function resume(){
  if(s.stage==='cancelled'){
@@ -600,11 +698,14 @@ async function resume(){
   game=gameAt(s.match);
   journal=projection((await readRecord(bankPath+'/transactions.json',{receipts:[]})).receipts,id);
   if(s.stage==='complete'){entry.completed=true;return}
+  // The maker's payment listener resumes independently. Do not replay setup while waiting.
+  if(makerFunds&&s.stage==='maker backing'&&!s.makerBacking&&recorded('create')&&!agreed())return;
   if(!agreed()&&s.stage==='input'&&!s.pending&&s.frames.at(-1)?.slot%n<h)return;
  }
  void run();
 }
-return {api,execute,summary,resume};
+const paymentPending=()=>s.stage==='maker backing'&&!busy&&makerPayment?.hash;
+return {api,execute,summary,resume,issueGuest,fundGuest,paymentPending,reconcileFunding:()=>fundGuest(entry.maker,makerPayment.hash)};
 }
 
 // Lobby operations share the admission lock with the original Play service.
@@ -618,6 +719,70 @@ function verify(body,address,op,expected){
  const c=challenges.get(body.key);challenges.delete(body.key);
  check(c&&c.op===op&&c.address===address&&c.expires>Date.now()&&(!expected||expected===c.message),'The signature expired. Try again.');
  check(e.verifyMessage(c.message,body.signature)===address);
+}
+let pricing;
+function sponsorPricing(fresh){
+ const time=Date.now();
+ if(fresh||!pricing||pricing.expires<=time){
+  const pending=Promise.all([provider.getFeeData(),provider.getBalance(payer)]);
+  pricing={expires:time+15000,pending};
+  void pending.catch(()=>{if(pricing?.pending===pending)pricing=null});
+ }
+ return pricing.pending;
+}
+async function roomBudget(room,status,estimateCreate=false){
+ try{
+  const [fees,balance]=await sponsorPricing(estimateCreate);
+  const addresses=(await readRecord(manifests[room.config.version]))?.addresses??{};
+  const version=room.config.version;
+  const prior=version===7&&!addresses.GameFactory?(await readRecord(manifests[6]))?.addresses:null;
+  const missing=deploymentSteps(version).filter(name=>!addresses[name]&&!(prior&&unifiedReuse.includes(name)&&prior[name]));
+  const deploymentGas=version===7?missing.reduce((total,name)=>total+
+   (name==='RankArenaV7'?30_000_000n:name==='GameFactory'?13_000_000n:20_000_000n),0n):BigInt(missing.length)*5_000_000n;
+  const args={config:room.config,...status,fees,balance,sponsored:fundingFor(room.config).sponsored,
+   deploymentGas};
+  if(room.config.funding==='maker'){
+   args.share=2_000_000_000_000_000n;args.balance=args.share;
+   args.held=0;args.treasury=0;args.sponsored=0;
+   if(!addresses.GameFactory)return {reason:'Play by Link is waiting for the shared Sepolia contracts.'};
+  }
+  const budget=matchBudget(args);
+  if(budget.reason||!estimateCreate||!addresses.GameFactory)return budget;
+  const {config,id,seats}=room,m=boardFor(config);
+  const readers=Array.from({length:m.n+1},(_,nonce)=>e.getCreateAddress({from:e.ZeroAddress,nonce}));
+  const creation=creationCall(config,e.id(id),seats.map(s=>s.address),readers.slice(0,m.n),readers[m.n],m);
+  const createGas=await at('GameFactory',addresses.GameFactory)[creation.method].estimateGas(...creation.args,{from:payer});
+  check(createGas>=100000n,'Sepolia could not estimate the arena creation. Try again shortly.');
+  return matchBudget({...args,createGas});
+ }catch{
+  return {reason:'Sepolia could not verify the gas budget. Try again shortly.'};
+ }
+}
+async function admitPaidRooms(queue,status){
+ for(const room of rooms){
+  if(room.state!=='paying'||!room.checkout.hash)continue;
+  const custody={from:room.maker,to:payer,value:BigInt(room.gasWei),data:gasPaymentTag(room.id)};
+  let receipt;
+  try{receipt=room.checkout.confirmed??await confirmedPayment(provider,room.checkout.hash,custody)}
+  catch(err){
+   if(!/^(The payment reverted|This transaction does not match)/.test(err.message))throw err;
+   const draft=structuredClone(rooms),checkout=draft.find(r=>r.id===room.id).checkout;
+   delete checkout.hash;checkout.error=err.message;
+   await writeRecord(directory,draft);rooms=draft;return;
+  }
+  if(!receipt)continue;
+  const draft=structuredClone(rooms),r=draft.find(record=>record.id===room.id);
+  r.checkout.confirmed=receipt;
+  if((await status()).free<=0){
+   if(!room.checkout.confirmed){await writeRecord(directory,draft);rooms=draft}
+   continue;
+  }
+  r.state='started';
+  const entry=registration(r),worker=await makeTable(entry,queue);
+  await writeRecord(directory,draft);rooms=draft;
+  entries.push(entry);tables.set(entry.id,worker);await worker.resume();
+  return;
+ }
 }
 async function directoryApi(body,queue,status,preview){
  const {op}=body,now=Date.now();
@@ -634,33 +799,59 @@ async function directoryApi(body,queue,status,preview){
  const actor=logins.get(body.login)?.address;
  const canHost=organizers.has(actor);
  if(op==='list'){
-  const {free,share,held,treasury}=await status();
-  const ready=!!(await readRecord(manifests[5]))?.addresses?.GameFactory;
+  const supply=await status(),{free,share,held,treasury}=supply;
+  const ready=!!(await readRecord(manifests[7]))?.addresses?.GameFactory;
   const player=body.scope==='player';
-  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,
+  const selected=player&&actor&&rooms.find(r=>r.id===body.room&&r.maker===actor&&r.state==='waiting'&&
+   (canHost||r.config.funding==='maker'));
+  const budget=selected?{id:selected.id,sponsor:payer,...await roomBudget(selected,supply)}:undefined;
+  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,rankedVersion:7,
+    budget,
     rooms:rooms.map(r=>present(r,actor,body.code)).filter(r=>r&&(!player||r.member||r.invitation>=0||r.openPublicSeats>0)),
-    games:Array.from(tables.values(),t=>t.summary()).filter(t=>t.stage!=='cancelled'&&(!player||t.users.includes(actor))).reverse()};
+    games:Array.from(tables.values(),t=>t.summary(actor)).filter(t=>t.stage!=='cancelled'&&(!player||t.users.includes(actor)||t.hostedGuest)).reverse()};
  }
  check(actor,'Reconnect your wallet to access the lobby.');
- if(['room','quote','start'].includes(op))
-  check(canHost,'This wallet can join by invitation. Connect an organizer wallet to host a sponsored match.');
+ if(op==='guestLink'||op==='fundGuest'){
+  const table=tables.get(body.id);check(table,'Match not found.');
+  return op==='guestLink'?table.issueGuest(actor):table.fundGuest(actor,body.hash);
+ }
  if(op==='logout'){logins.delete(body.login);return {}}
  const draft=structuredClone(rooms);
  if(op==='room'){
-  check(draft.filter(r=>r.maker===actor&&r.state==='waiting').length<8,'You already have eight open lobbies.');
-  const room=createRoom(actor,body.config);draft.unshift(room);
+  check(canHost||body.config?.funding==='maker','Choose Play by Link to fund your own game.');
+  check(draft.filter(r=>r.maker===actor&&['waiting','paying'].includes(r.state)).length<8,'You already have eight open lobbies.');
+  const room=createRoom(actor,body.config,payer);draft.unshift(room);
   await writeRecord(directory,draft);rooms=draft;return {id:room.id};
  }
  const r=draft.find(x=>x.id===body.id);check(r,'Lobby not found.');
+ if(op==='linkGas'){
+  check(r.maker===actor&&r.state==='paying'&&!r.checkout.confirmed,'This room is not waiting for your gas payment.');
+  check(typeof body.hash==='string'&&/^0x[0-9a-f]{64}$/i.test(body.hash),'Enter a valid Sepolia transaction hash.');
+  if(r.checkout.hash&&r.checkout.hash!==body.hash){
+   const expected={from:actor,to:payer,value:BigInt(r.gasWei),data:r.checkout.data};
+   check(await confirmedPayment(provider,body.hash,expected),'Enter a confirmed replacement transaction for this game.');
+  }
+  r.checkout.hash=body.hash;delete r.checkout.error;
+  await writeRecord(directory,draft);rooms=draft;
+  return {ok:true};
+ }
  if(op==='quote'||op==='start'){
+  check(canHost||r.config.funding==='maker','Choose Play by Link to fund your own game.');
   check(actor===r.maker&&r.revision===body.revision&&r.state==='waiting'&&r.seats.every(s=>s.address),'The lobby is not ready.');
-  const {free,share,held,treasury}=await status();
-  const gas=BigInt(share)>990000000000000n?'990000000000000':String(share);
-  check(free>0&&BigInt(gas)>0n&&held+fundingFor(r.config).sponsored<=treasury,'The sponsor has no match slots available.');
+  const budget=await roomBudget(r,await status(),true);
+  check(!budget.reason,budget.reason);
+  const gas=budget.required;
   if(op==='quote')return {...challenge(key=>startMessage(r,gas,key),actor,'start'),gas};
-  check(typeof body.gas==='string'&&BigInt(body.gas)>0n&&BigInt(body.gas)<=BigInt(gas),'The budget changed.');
+  check(typeof body.gas==='string'&&/^\d{1,16}$/.test(body.gas)&&BigInt(body.gas)>=BigInt(gas)&&
+    BigInt(body.gas)<=BigInt(budget.available),'The gas budget changed. Review a new quote.');
   verify(body,actor,'start',startMessage(r,body.gas,body.key));
   update(r,actor,body);r.gasWei=body.gas;
+  if(r.config.funding==='maker'){
+   r.state='paying';
+   r.checkout={to:payer,amount:r.gasWei,data:gasPaymentTag(r.id)};
+   await writeRecord(directory,draft);rooms=draft;
+   return {id:r.id,checkout:r.checkout};
+  }
   const entry=registration(r),worker=await makeTable(entry,queue);
   await writeRecord(directory,draft);rooms=draft;
   entries.push(entry);tables.set(entry.id,worker);await worker.resume();
@@ -679,8 +870,16 @@ export async function start(queue,status,commands){
   if(entry.retired)continue;
   const t=await makeTable(entry,queue);tables.set(entry.id,t);await t.resume();
  }
+ let activation;
+ const activate=()=>activation??=(commands(async()=>{
+  await admitPaidRooms(queue,status);
+  for(const table of tables.values())if(table.paymentPending())await table.reconcileFunding();
+ }).catch(err=>console.warn('Play by Link activation:',err.code??err.name)).finally(()=>{activation=null}));
+ setInterval(()=>{
+  if(rooms.some(r=>r.state==='paying'&&r.checkout.hash)||Array.from(tables.values()).some(t=>t.paymentPending()))void activate();
+ },6000).unref();
  async function api(body,preview){
-  if(['login','act','view','sessionEpoch','cancelQuote','cancelVote'].includes(body.op)){
+  if(['login','guestClaim','act','view','retrySetup','sessionEpoch','cancelQuote','cancelVote'].includes(body.op)){
    const key=body.id;
    if(retired.has(key))return {error:'The match was stopped.',retired:true};
    const t=tables.get(key);

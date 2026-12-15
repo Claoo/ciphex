@@ -6,6 +6,7 @@ export function sessionData(account,game,seat,session,expiry,epoch=0){
 export function orderHash(e,account,game,seat,data,epoch=0){
  return e.keccak256(e.AbiCoder.defaultAbiCoder().encode(['uint256','address','address','uint8','uint256','bytes32'],[11155111,account,game,seat,epoch,e.keccak256(data)]))
 }
+export const guestProof=(id,challenge)=>'cipheX guest · '+id+' · '+challenge;
 export function cancellation(game,refundTo,deadline,chainId=11155111){
  const domain={name:'HexOrion Ranked',version:'3',chainId,verifyingContract:game};
  const types={CancelMatch:[{name:'refundTo',type:'address'},{name:'deadline',type:'uint64'}]};

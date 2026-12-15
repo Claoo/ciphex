@@ -47,7 +47,7 @@ contract RankArena {
     function withdrawalRecipient(address account) internal view virtual returns(address){return account;}
     function retreatRequired() internal pure virtual returns(bool){return false;}
     function prepareFunding() internal virtual {}
-    function setup(address[] calldata wallets,address[] calldata readers,address spectator,bytes calldata coords,bytes calldata bases,uint8 rounds) external {
+    function setup(address[] calldata wallets,address[] calldata readers,address spectator,bytes calldata coords,bytes calldata bases,uint8 rounds) public {
         require(players==0&&wallets.length==readers.length&&spectator!=address(0));
         boardData.initialReserve=startingReserve(rounds);
         boardData.neutralUnits=neutralUnits();
@@ -143,7 +143,7 @@ contract RankArenaV3 is RankArenaOpen {
     constructor(address sponsor,IMatchCredit asset) RankArenaOpen(sponsor,asset) {}
     function neutralUnits() internal pure override returns(uint8){return 2;}
     event Cancelled(uint16 step,address indexed refundTo);
-    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) external virtual operational {
+    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) public virtual operational {
         require(stake!=0&&!ended&&!released&&step==expected&&euint32.unwrap(pending)==0);
         ended=true;released=true;cancelled=true;
         Settlement.cancel(accounts,token,deadline,signatures);
@@ -184,7 +184,7 @@ contract RankArenaV5 is RankArenaV4 {
 }
 
 contract RankArenaV6 is RankArenaV5,IERC7984Receiver {
-    RankEntry.Deposits private deposits;
+    RankEntry.Deposits internal deposits;
     euint64 private cancelBalance;
     uint64[8] private cancelAmounts;
     uint8 private refundSeat;
@@ -193,7 +193,7 @@ contract RankArenaV6 is RankArenaV5,IERC7984Receiver {
 
     constructor(address sponsor,IMatchCredit asset) RankArenaV5(sponsor,asset) {}
 
-    function prepareFunding() internal override {
+    function prepareFunding() internal virtual override {
         for(uint8 seat;seat<players;seat++){
             if(RankAwards.owner(accounts[seat])!=address(0))deposits.humans++;
         }
@@ -201,7 +201,7 @@ contract RankArenaV6 is RankArenaV5,IERC7984Receiver {
         deposits.deadline=uint64(block.timestamp+1 hours);
     }
 
-    function entryAmount() public view returns(uint64){
+    function entryAmount() public view virtual returns(uint64){
         return (45+uint64(boardData.initialReserve))*500_000;
     }
 
@@ -233,7 +233,7 @@ contract RankArenaV6 is RankArenaV5,IERC7984Receiver {
         released=RankAwards.advancePlayerFunded(puzzle,boardData,accounts,awards,token,observer,winner,deposits.humans);
     }
 
-    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) external override operational {
+    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) public virtual override operational {
         require(stake!=0&&!ended&&!released&&step==expected&&euint32.unwrap(pending)==0);
         if(ready||block.timestamp<=deposits.deadline)Settlement.verifyCancellation(accounts,deadline,signatures);
         ended=true;cancelled=true;
@@ -250,7 +250,7 @@ contract RankArenaV6 is RankArenaV5,IERC7984Receiver {
 
     function cancellationBalance() external view returns(euint64){return cancelBalance;}
     function confirmRefunds(uint64 balance,uint64[] calldata paid,bytes calldata proof) external operational {
-        require(cancelled&&ready&&!refundsPriced&&paid.length==deposits.humans);
+        require(cancelled&&!released&&ready&&!refundsPriced&&paid.length==deposits.humans);
         bytes32[] memory handles=new bytes32[](deposits.humans+1);
         handles[0]=euint64.unwrap(cancelBalance);
         bytes memory values=abi.encode(balance);
@@ -288,5 +288,41 @@ contract RankArenaV6 is RankArenaV5,IERC7984Receiver {
         euint64 requested=ready?FHE.asEuint64(cancelAmounts[seat]):RankEntry.unopenedRefund(deposits,seat,entryAmount());
         euint64 actual=RankEntry.pay(token,recipient,observer,requested);
         emit EntryRefund(seat,recipient,euint64.unwrap(actual));
+    }
+}
+
+// Funding is fixed in the same factory transaction that creates the clone.
+// Sponsored and maker-paid games use the v5 prize and cancellation rules.
+// Only individual entries participate in deposit confirmation and refunds.
+contract RankArenaV7 is RankArenaV6 {
+    enum Funding {Unset, Sponsored, Players, Maker}
+    Funding public fundingMode;
+
+    constructor(address sponsor,IMatchCredit asset) RankArenaV6(sponsor,asset) {}
+
+    function setupV7(address[] calldata wallets,address[] calldata readers,address spectator,
+        bytes calldata coords,bytes calldata bases,uint8 rounds,Funding mode) external {
+        require(players==0 && mode!=Funding.Unset);
+        fundingMode=mode;
+        setup(wallets,readers,spectator,coords,bases,rounds);
+    }
+
+    function prepareFunding() internal override {
+        require(fundingMode!=Funding.Unset);
+        if(fundingMode==Funding.Players) {
+            super.prepareFunding();
+        } else {
+            // No personal deposits or prize-contribution refunds in these modes.
+            deposits.confirmed=true;
+        }
+    }
+
+    function entryAmount() public view override returns(uint64) {
+        return fundingMode==Funding.Players ? super.entryAmount() : 0;
+    }
+
+    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) public override {
+        if(fundingMode==Funding.Players) super.cancel(expected,deadline,signatures);
+        else RankArenaV3.cancel(expected,deadline,signatures);
     }
 }

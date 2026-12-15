@@ -5,21 +5,24 @@ import {capitalOrder,economyFor,fundingFor,isOpening,openingReserve,playerFunded
 export const random=()=>randomBytes(24).toString('base64url');
 export const allowedRounds=[5,15,30,50];
 export function check(value,why='Action not allowed'){if(!value)throw new Error(why)}
-export function settings({humans,npcs,rounds,visibility,funding='sponsor'}){
+export function settings({humans,npcs,rounds,visibility,funding='sponsor',guest=false}){
  check([humans,npcs].every(v=>Number.isInteger(v)&&v>=0));
  const n=humans+npcs;
  check(n>=2&&n<=8&&allowedRounds.includes(rounds)&&['public','private'].includes(visibility),'Invalid match settings');
- check(['sponsor','players'].includes(funding)&&(funding!=='players'||humans>0),'Invalid funding mode');
- return {humans,npcs,rounds,visibility,funding};
+ check(['sponsor','players','maker'].includes(funding)&&(funding!=='players'||humans>0)&&(funding!=='maker'||guest===true),'Invalid funding mode');
+ check(typeof guest==='boolean'&&(!guest||humans===1&&funding!=='players'&&visibility==='private'),'Guest links require one sponsored human seat and an invitation link.');
+ return {humans,npcs,rounds,visibility,funding,...(guest&&{guest})};
 }
 export function lookup(c){
  const m=layout(c.humans+c.npcs);
  return {name:m.name,n:m.n,systems:m.cells.length,...economyFor(c),...fundingFor(c)};
 }
-export function createRoom(address,input){
+export function createRoom(address,input,sponsor){
  const terms=settings(input);
- const config={...terms,version:playerFunded(terms)?6:5,seed:randomBytes(4).readUInt32BE()},id='ranked-'+randomBytes(12).toString('hex');
- const seats=Array.from({length:config.humans},(_,i)=>({address:i===0?address:null,invite:null,code:random()}));
+ const config={...terms,version:7,seed:randomBytes(4).readUInt32BE()},id='ranked-'+randomBytes(12).toString('hex');
+ check(!config.guest||sponsor,'The Sepolia sponsor is unavailable.');
+ check(config.funding!=='maker'||address!==sponsor,'Play by Link requires a separate Game Maker wallet.');
+ const seats=Array.from({length:config.humans},(_,i)=>({address:i===0?(config.guest?sponsor:address):null,invite:null,code:random()}));
  return {id,maker:address,config,seats,revision:0,created:Date.now(),state:'waiting'};
 }
 export function present(room,address,code){
@@ -27,9 +30,10 @@ export function present(room,address,code){
  const host=address===maker;
  const member=host||seats.some(s=>address&&s.address===address);
  const invitation=seats.findIndex(s=>!s.address&&(address&&s.invite===address||code&&code===s.code&&(!s.invite||s.invite===address)));
+ if(state==='paying'&&host)return {id,config,revision,host,member,invitation:-1,openPublicSeats:0,checkout:room.checkout};
  if(state!=='waiting'||(!member&&config.visibility==='private'&&invitation<0))return null;
  const humanSeats=seats.map((s,i)=>({
-    address:s.address,mine:!!address&&s.address===address,
+    address:s.address,mine:config.guest?host:!!address&&s.address===address,
     reserved:!!s.invite,eligible:!member&&!s.address&&(!address||!seats.some(x=>x!==s&&x.invite===address))&&
      ((s.invite?s.invite===address:config.visibility==='public')||invitation===i),
     ...(host&&!s.address?{code:s.code,invite:s.invite}:{})
@@ -72,7 +76,7 @@ export function update(room,actor,cmd){
   }
   seat.address=actor;seat.invite=null;seat.code=random();break;
  case 'position':{
-  const own=room.seats.findIndex(s=>s.address===actor);
+  const own=room.config.guest&&host?0:room.seats.findIndex(s=>s.address===actor);
   check(Number.isInteger(cmd.position)&&present(room,actor)?.positions[cmd.position]?.canMove,'That capital is unavailable.');
   chooseCapital(room,own,cmd.position);break;
  }
@@ -90,15 +94,17 @@ export function startMessage(r,wei,nonce){
  const {name,stake,territory,prize,fee,prizePool,perPlayer,sponsored}=lookup(r.config);
  const ownFunds=playerFunded(r.config);
  const ranked=r.config.version>=4
-  ?['Ranked v'+r.config.version+(ownFunds?' / player-funded entry':' / sponsored payouts')+' / neutrals start with 0–2 troops',
+  ?['Ranked v'+r.config.version+(ownFunds?' / player-funded entry':r.config.version===7&&r.config.funding==='maker'?' / maker-funded guest':' / sponsored payouts')+' / neutrals start with 0–2 troops',
     ...(r.config.version>=5?['Win by decoding X and completing the Safe Retreat Code.',
       'A newly found duplicate XKey fragment fills one missing Safe Retreat Code piece.']:[]),
     'Per seat: '+territory+' position / '+prize+' prize / '+fee+' game fee in cZAMAMock',
     'Prize pool: '+prizePool+' cZAMAMock. Human winner receives the full pool.',
     (ownFunds?'NPC win or no winner: each human gets their own prize contribution back.':'NPC win or no winner: prize contributions return to the sponsor.'),
-    (r.config.version===5?'Safe Retreat Code recovery':'U-protected value')+' and prizes for humans go to the registered MetaMask wallets.',
+    r.config.guest?'One browser guest via a private link. All payouts go to the sponsor.':
+     ((r.config.version===5||r.config.version>=7)?'Safe Retreat Code recovery':'U-protected value')+' and prizes for humans go to the registered MetaMask wallets.',
     'Confirmed payout amounts appear in the final match results.',
-    ownFunds?'Each human funds '+perPlayer+' cZAMAMock from their wallet. Deposits close one hour after the arena is created.':'The sponsor funds all seats. Personal deposits: 0.',
+    r.config.funding==='maker'?'The Game Maker funds all seats. The guest pays nothing.':
+     ownFunds?'Each human funds '+perPlayer+' cZAMAMock from their wallet. Deposits close one hour after the arena is created.':'The sponsor funds all seats. Personal deposits: 0.',
     ...(ownFunds?['Before play, cancelled entries are refunded. After start, refunds use the available balance, minus prior withdrawals.']:[]),
     'The signed gas cap includes any required shared deployments.']
   :isOpening(r.config)?[(r.config.version===3?'Ranked v3 / neutrals start with 0–2 troops':'Ranked v2 / guaranteed opening')+' / reserve '+openingReserve(r.config.rounds),
@@ -108,6 +114,7 @@ export function startMessage(r,wei,nonce){
  return ['cipheX Ranked · Sepolia 11155111','Start '+name+' / '+r.id,
   ...ranked,...(isOpening(r.config)?['Map seed '+r.config.seed+' / starting seat selected at creation']:[]),
   'Players: '+r.seats.map((s,i)=>s.address+' → '+capitals[i]).join(', '),'NPC: '+r.config.npcs+' / Rounds: '+r.config.rounds,
-  'Sponsor: '+(ownFunds?sponsored:stake)+' cZAMAMock / maximum '+wei+' wei in test gas',
+  r.config.funding==='maker'?'Game Maker: '+stake+' ZAMAMock for the arena and '+wei+' wei in prepaid test gas. Unused prepayment and arena payouts stay with the Game Treasury.':
+   'Sponsor: '+(ownFunds?sponsored:stake)+' cZAMAMock / maximum '+wei+' wei in test gas',
   'Revision '+r.revision+' / '+nonce].join('\n');
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {Contract,Interface,formatEther,getAddress} from 'ethers';
 import {newProvider,ensureSepolia,signerQueue} from './chain.mjs';
-import {cap,guardFor,projection,serialQueue,slots} from './capacity.mjs';
+import {gasBudget,guardFor,projection,serialQueue,slots} from './capacity.mjs';
 
 const address=name=>process.env[name]?getAddress(process.env[name]):null;
 export const payer=address('CIPHEX_SPONSOR');
@@ -40,7 +40,7 @@ export function coordinator(ranked){
   assert.equal(await wrapper.underlying(),mock);
   assert.equal(await wrapper.rate(),10n**12n);
   await mkdir(bankPath,{recursive:true});
-  const ledger=await signerQueue(provider,{deploymentMargin:15n,evidence:bankPath,budget:cap,guard:guardFor(ranked.entries),window:slots});
+  const ledger=await signerQueue(provider,{deploymentMargin:15n,evidence:bankPath,budget:rows=>gasBudget(ranked.entries,rows),guard:guardFor(ranked.entries),window:slots});
   assert.equal(ledger.address,payer);
   await ledger.reconcile();
   return {ledger,asset,wrapper,provider};

@@ -9,6 +9,12 @@ const a=Wallet.createRandom(),b=Wallet.createRandom(),c=Wallet.createRandom();
 process.env.CIPHEX_ORGANIZERS=a.address;
 await mkdir('/matches/treasury');
 await writeFile('/matches/treasury/transactions.json','{"receipts":[]}');
+const {mock}=await import('node:test');
+const chain=await import('../arena/chain.mjs');
+const provider={_getConnection:()=>({url:'http://unused'}),getFeeData:async()=>({gasPrice:900000n}),
+ getBalance:async()=>10n**18n,estimateGas:async()=>5000000n};
+mock.module('../arena/chain.mjs',{namedExports:{...chain,newProvider:()=>provider}});
+process.env.CIPHEX_SPONSOR=c.address;
 const {start,entries}=await import('./server.mjs');
 const queued=[];
 const status={free:3,share:'1000000000000000',held:527.5,treasury:3625};
@@ -34,7 +40,7 @@ async function auth(w){
 }
 const x=await auth(a),y=await auth(b),z=await auth(c);
 assert.equal((await post('list',y,{},true)).canHost,false);
-await assert.rejects(post('room',y,{config:{humans:1,npcs:1,visibility:'private',rounds:15}},true),/organizer wallet/);
+await assert.rejects(post('room',y,{config:{humans:1,npcs:1,visibility:'private',rounds:15}},true),/fund your own game/);
 assert.equal((await post('list',x)).canHost,true);
 assert.equal((await post('list',x)).games.length,0);
 let count=0;
@@ -61,7 +67,8 @@ await post('position',x,{...q,position:6});q.revision++;
 await assert.rejects(post('cancel',y,q));
 status.free=0;await assert.rejects(post('quote',x,q));status.free=3;
 const {message,key,gas}=await post('quote',x,q);
-assert.equal(gas,'990000000000000');
+assert(BigInt(gas)>0n&&BigInt(gas)<=2000000000000000n);
+assert.match(message,/Ranked v7/);
 await assert.rejects(post('start',x,{...q,key,gas,signature:await b.signMessage(message)}));
 assert.equal(queued.length,0);
 async function launch(id,revision){

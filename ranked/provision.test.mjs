@@ -23,13 +23,13 @@ test('only the first signed game deploys the implementation, with recovery',asyn
 test('new rooms sign the public layout, the exact stake and the maximum deployment allowance',()=>{
  for(let n=2;n<=8;n++)for(const rounds of [5,15,30,50]){
   const room=createRoom('owner',{humans:1,npcs:n-1,visibility:'private',version:1,seed:-1,rounds});
-  assert.equal(room.config.version,5);
+  assert.equal(room.config.version,7);
   const a=boardFor(room.config),b=boardFor(JSON.parse(JSON.stringify(room.config)));
   assert.deepEqual(a,b);
   const plan=seedPlan(a);
   assert.equal(plan[0].size,1);assert.equal(plan.reduce((s,x)=>s+x.size,0),Math.floor((a.cells.length-n)/2));
   const terms=startMessage(room,'990000000000000','challenge');
-  assert(terms.includes('Ranked v5 / sponsored payouts'));
+  assert(terms.includes('Ranked v7 / sponsored payouts'));
   assert(terms.includes('decoding X and completing the Safe Retreat Code'));
   assert(terms.includes('Human winner receives the full pool.'));
   assert(terms.includes('Map seed '+room.config.seed+' /'));
@@ -70,10 +70,10 @@ test('v5 reuses compatible libraries and links new discovery and combat alongsid
 });
 test('player-funded terms reserve only the sponsor share and pin the full wallet entry',()=>{
  const room=createRoom('owner',{humans:2,npcs:2,rounds:30,visibility:'private',funding:'players'});
- assert.equal(room.config.version,6);
+ assert.equal(room.config.version,7);
  assert.deepEqual(fundingFor(room.config),{perPlayer:32.5,sponsored:110});
  const terms=startMessage(room,'990000000000000','challenge');
- assert(terms.includes('Ranked v6 / player-funded entry'));
+ assert(terms.includes('Ranked v7 / player-funded entry'));
  assert.match(terms,/Each human funds 32.5 cZAMAMock/);
  assert.match(terms,/Sponsor: 110 cZAMAMock/);
  assert.throws(()=>createRoom('owner',{humans:0,npcs:4,rounds:30,visibility:'private',funding:'players'}));

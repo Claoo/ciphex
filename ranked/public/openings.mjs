@@ -53,7 +53,7 @@ export function splitOpening(value){
  return value<=4?value:value+1;
 }
 
-export const isOpening=config=>[2,3,4,5,6].includes(config.version);
+export const isOpening=config=>[2,3,4,5,6,7].includes(config.version);
 export const playerFunded=config=>config.version===6||config.funding==='players';
 export function capitalOrder(config){
  const n=config.humans+config.npcs;

@@ -59,12 +59,29 @@ contract GameFactory {
         keeper=msg.sender;model=implementation;human=address(new GameAccount());bot=address(new NpcController());
     }
     function create(bytes32 id,address[] calldata users,address[] calldata readers,address observer,bytes calldata coords,bytes calldata bases,uint8 rounds) external{
-        require(msg.sender==keeper&&matches[id]==address(0)&&readers.length>=users.length);
-        address arena=Clones.clone(model);matches[id]=arena;
-        address[] memory accounts=new address[](readers.length);
+        (address arena,address[] memory accounts)=allocate(id,users,readers.length);
+        IRanked(arena).setup(accounts,readers,observer,coords,bases,rounds);
+        emit Created(id,arena);
+    }
+
+    function createV7(bytes32 id,address[] calldata users,address[] calldata readers,address observer,
+        bytes calldata coords,bytes calldata bases,uint8 rounds,uint8 mode) external {
+        // Maker-paid links have one guest seat controlled by the game treasury.
+        if(mode==3)require(users.length==1 && users[0]==keeper);
+        (address arena,address[] memory accounts)=allocate(id,users,readers.length);
+        IRankedV7(arena).setupV7(accounts,readers,observer,coords,bases,rounds,mode);
+        emit Created(id,arena);
+    }
+
+    function allocate(bytes32 id,address[] calldata users,uint256 count)
+        private returns(address arena,address[] memory accounts) {
+        require(msg.sender==keeper&&matches[id]==address(0)&&count>=users.length);
+        arena=Clones.clone(model);matches[id]=arena;
+        accounts=new address[](count);
         for(uint8 i;i<accounts.length;i++){
             if(i<users.length){
                 address user=users[i];
+                require(user!=address(0));
                 for(uint8 j;j<i;j++)require(users[j]!=user);
                 if(wallet[user]==address(0)){
                     address w=Clones.clone(human);GameAccount(w).init(user);wallet[user]=w;
@@ -74,9 +91,11 @@ contract GameFactory {
                 accounts[i]=Clones.clone(bot);NpcController(accounts[i]).init(arena,i);
             }
         }
-        IRanked(arena).setup(accounts,readers,observer,coords,bases,rounds);
-        emit Created(id,arena);
     }
+}
+interface IRankedV7 {
+    function setupV7(address[] calldata wallets,address[] calldata readers,address spectator,
+        bytes calldata coords,bytes calldata bases,uint8 rounds,uint8 mode) external;
 }
 interface IRanked{
     function setup(address[] calldata wallets,address[] calldata readers,address spectator,bytes calldata coords,bytes calldata bases,uint8 rounds) external;

@@ -5,6 +5,10 @@ export const cap=parseEther(process.env.CIPHEX_MAX_GAS_ETH??'0.005');
 export const fees=rows=>rows.reduce((v,r)=>v+BigInt(r.costWei),0n);
 export const projection=(rows,id)=>rows.filter(r=>r.label.startsWith(id+':'))
   .map(r=>({...r,label:r.label.slice(id.length+1)}));
+export function gasBudget(entries,rows){
+ return cap+entries.reduce((total,entry)=>total+(entry.prepaidGas?
+  (entry.completed||entry.retired?fees(projection(rows,entry.id)):BigInt(entry.gasWei)):0n),0n);
+}
 
 export function capacity(entries,rows){
  const unsettled=entries.filter(e=>!e.completed);
@@ -15,7 +19,7 @@ export function capacity(entries,rows){
  const fundedStake=unsettled.reduce((a,e)=>a+(funded.has(e.id)?e.rankedStake:0),0);
  const active=unsettled.filter(e=>!e.retired);
  const reserved=active.reduce((a,e)=>a+BigInt(e.gasWei)-fees(projection(rows,e.id)),0n);
- const available=cap-fees(rows);
+ const available=gasBudget(entries,rows)-fees(rows);
  const free=slots-active.length;
  if(free<0||reserved<0n||reserved>available)throw Error('Invalid pool reservations');
  return {free,held,fundedStake,share:free?(available-reserved)/BigInt(free):0n};

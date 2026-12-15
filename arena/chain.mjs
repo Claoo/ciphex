@@ -12,6 +12,10 @@ export const EVIDENCE = process.env.SOLO_EVIDENCE ?? '/evidence';
 const secret = process.env.SOLO_KEEPER_FILE ?? '/run/secrets/keeper';
 const maximumGas = 16_777_216n;
 
+export async function keeperWallet(provider) {
+  return new Wallet((await readFile(secret, 'utf8')).trim(), provider);
+}
+
 export async function readRecord(path, fallback = null) {
   try { return JSON.parse(await readFile(path, 'utf8')); }
   catch (error) {
@@ -52,7 +56,7 @@ export async function signerQueue(provider, {
 } = {}) {
   if(deploymentMargin<15n||deploymentMargin>25n)throw Error('Invalid deployment margin');
   await ensureSepolia(provider);
-  const wallet = new Wallet((await readFile(secret, 'utf8')).trim(), provider);
+  const wallet = await keeperWallet(provider);
   const journalPath = join(evidence, 'transactions.json');
   const journal = await readRecord(journalPath, { receipts: [], pending: null });
   if (!Number.isInteger(window) || window < 1 || window > 5 || (window > 1 && !guard)) throw Error('Invalid sender window');
@@ -151,7 +155,11 @@ export async function signerQueue(provider, {
       const spent = journal.receipts.reduce((total, entry) => total + BigInt(entry.costWei), 0n);
       const reserved=pending.map(({label,preflight})=>({label,preflight,costWei:preflight.maxCostWei}));
       const exposure=cost+reserved.reduce((v,r)=>v+BigInt(r.costWei),0n);
-      if (gasLimit > maximumGas || exposure > balance || exposure > budget - spent) throw Error('Keeper gas funding or budget limit');
+      const maximumSpend = typeof budget === 'function' ? budget(journal.receipts) : budget;
+      // Only a deployment of the v7 implementation may exceed the ordinary ceiling.
+      // Keep the signed per-match allowance and treasury checks in force.
+      const ceiling = !call.to && /^ranked-[0-9a-f]{24}:deploy RankArenaV7$/.test(label) ? 30_000_000n : maximumGas;
+      if (gasLimit > ceiling || exposure > balance || exposure > maximumSpend - spent) throw Error('Keeper gas funding or budget limit');
       if (guard) guard({ label, cost, nonce, estimate, receipts: [...journal.receipts,...reserved] });
       const raw = await wallet.signTransaction({
         ...call, chainId, type: 2, nonce, gasLimit, maxFeePerGas: maxFee, maxPriorityFeePerGas: priority,
