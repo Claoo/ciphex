@@ -22,7 +22,7 @@ import {englishReason} from './archived-reason.mjs';
 import {sessionData,orderHash,cancellation,guestProof} from './public/auth.mjs';
 import {newGuestLink,bindGuest} from './guest.mjs';
 import {matchBudget} from './admission.mjs';
-import {confirmedPayment,gasPaymentTag,wrapPaymentData} from './link-funding.mjs';
+import {confirmedPayment,confirmedArenaPayment,gasPaymentTag} from './link-funding.mjs';
 
 import {check,random,update,present,createRoom,lookup,startMessage} from './rooms.mjs';
 const organizers=new Set((process.env.CIPHEX_ORGANIZERS??'').split(',').map(s=>s.trim()).filter(Boolean).map(e.getAddress));
@@ -47,6 +47,30 @@ for(const entry of entries)if(retired.has(entry.id))entry.retired=true;
 const tables=new Map();
 export async function execute(job){return tables.get(job.entry.id).execute(job)}
 const provider=newProvider(),rpc=provider._getConnection().url;
+// A configured receiver is optional. Validate its token and factories before
+// offering encrypted funding. An unavailable RPC must not prevent recovery.
+const receiverPath='/secrets/ranked-link-credits.json';
+let receivers={};
+const creditReceiver=version=>receivers[version]??null;
+async function activateCredits(address){
+ const target=e.getAddress(address);
+ const helper=new e.Contract(target,['function token() view returns(address)',
+  'function factory() view returns(address)','function legacy() view returns(address)'],provider);
+ const [asset,factory,legacy]=await Promise.all([helper.token(),helper.factory(),helper.legacy()]);
+ const current=(await readRecord(manifests[7]))?.addresses?.GameFactory;
+ assert.equal(asset,wrap);assert.equal(factory,current);
+ const prior=(await readRecord(manifests[4]))?.addresses?.GameFactory;
+ receivers={7:target,...(legacy!==e.ZeroAddress&&legacy===prior?{4:target}:{})};
+}
+const configuredReceiver=process.env.CIPHEX_LINK_CREDITS||(await readRecord(receiverPath))?.address;
+if(configuredReceiver){
+ const loadReceiver=()=>activateCredits(configuredReceiver).catch(()=>{
+  console.warn('Waiting to verify Play by Link credit receiver');
+  setTimeout(loadReceiver,30000).unref();
+ });
+ void loadReceiver();
+}
+
 const artifacts={};
 for(const name of ['RankBoard','RankSecrets','RankCombat','Settlement','RankAwards','RankEntry','RankArena','RankArenaOpen','RankArenaV3','RankArenaV4','RankArenaV5','RankArenaV6','RankArenaV7','GameFactory','GameAccount','NpcController']){
  const src=name.startsWith('RankArena')?'RankArena':['GameAccount','NpcController'].includes(name)?'GameFactory':name;
@@ -541,18 +565,23 @@ function fundGuest(actor,hash){
   if(s.makerBacking)return {ok:true};
   check(s.stage==='maker backing'&&!busy,'This room is not waiting for your game funding.');
   check(typeof hash==='string'&&/^0x[0-9a-f]{64}$/i.test(hash),'Enter a valid Sepolia transaction hash.');
-  const expected={from:actor,to:wrap,value:0n,data:wrapPaymentData(s.match,amount)};
+  const expected={from:actor,to:wrap,value:0n,amount,room:id,arena:s.match,receiver:creditReceiver(config.version),
+   verifyBacking:verifyPayment,
+   resultOf:async handle=>{
+    master??=await makeClient(rpc);
+    const result=await master.sdk.decryption.decryptPublicValues([handle]);
+    return result.clearValues[handle];
+   }};
   const replacement=makerPayment?.hash&&makerPayment.hash!==hash;
-  let payment=replacement?await confirmedPayment(provider,hash,expected):null;
+  let payment=replacement?await confirmedArenaPayment(provider,hash,expected):null;
   check(!replacement||payment,'Enter a confirmed replacement transaction for this game.');
   if(makerPayment?.hash!==hash){makerPayment={hash};await writeRecord(makerPaymentFile,makerPayment)}
   try{
-   payment??=await confirmedPayment(provider,hash,expected);
+   payment??=await confirmedArenaPayment(provider,hash,expected);
    if(!payment)return {pending:true};
-   verifyPayment(await provider.getTransactionReceipt(payment.hash),actor,wrap,amount);
   }catch(err){
-   if(!/^(The payment reverted|This transaction does not match)/.test(err.message))throw err;
-   makerPayment={error:err.message};await writeRecord(makerPaymentFile,makerPayment);
+   if(!/^(The payment reverted|This transaction does not match|Encrypted payment declined)/.test(err.message))throw err;
+   makerPayment={error:err.message,rejected:hash};await writeRecord(makerPaymentFile,makerPayment);
    throw err;
   }
   s.makerBacking=payment;
@@ -687,7 +716,7 @@ function summary(actor){
    step:finish?.moves??f?.step??0,turn:f&&!finish?f.slot%n:null,round:f?roundAt(f.slot,s.frames[0].slot,n,config.rounds):0,
    ...(finish&&{winner:finish.winner}),
    ...(config.guest&&actor===entry.maker&&{hostedGuest:true,guestReady:Boolean(guestReady()),guestClaimed:Boolean(guest?.session),
-    ...(makerFunds&&s.stage==='maker backing'&&!s.makerBacking&&{makerPayment:{token:mock,wrapper:wrap,amount:String(amount),...makerPayment}})})};
+    ...(makerFunds&&s.stage==='maker backing'&&!s.makerBacking&&{makerPayment:{token:mock,wrapper:wrap,receiver:creditReceiver(config.version),amount:String(amount),...makerPayment}})})};
 }
 async function resume(){
  if(s.stage==='cancelled'){
@@ -805,7 +834,7 @@ async function directoryApi(body,queue,status,preview){
   const selected=player&&actor&&rooms.find(r=>r.id===body.room&&r.maker===actor&&r.state==='waiting'&&
    (canHost||r.config.funding==='maker'));
   const budget=selected?{id:selected.id,sponsor:payer,...await roomBudget(selected,supply)}:undefined;
-  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,rankedVersion:7,
+  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,creditChoice:Boolean(creditReceiver(7)),rankedVersion:7,
     budget,
     rooms:rooms.map(r=>present(r,actor,body.code)).filter(r=>r&&(!player||r.member||r.invitation>=0||r.openPublicSeats>0)),
     games:Array.from(tables.values(),t=>t.summary(actor)).filter(t=>t.stage!=='cancelled'&&(!player||t.users.includes(actor)||t.hostedGuest)).reverse()};
@@ -821,6 +850,7 @@ async function directoryApi(body,queue,status,preview){
   check(canHost||body.config?.funding==='maker','Choose Play by Link to fund your own game.');
   check(draft.filter(r=>r.maker===actor&&['waiting','paying'].includes(r.state)).length<8,'You already have eight open lobbies.');
   const room=createRoom(actor,body.config,payer);draft.unshift(room);
+  if(room.config.funding==='maker'&&creditReceiver(room.config.version))room.config.creditChoice=true;
   await writeRecord(directory,draft);rooms=draft;return {id:room.id};
  }
  const r=draft.find(x=>x.id===body.id);check(r,'Lobby not found.');

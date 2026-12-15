@@ -21,6 +21,14 @@ header,.spread,.options,.invite,.seat{flex-wrap:wrap}
 .solo p{max-width:595px;margin:7px 0}.solo h2{margin-bottom:6px}.solo small{display:block;font-size:12px;margin-top:8px}.solo>div:last-child{text-align:center}.solo button{width:100%}.solo .sub{color:#8edbca}
 @media(max-width:850px){.solo{grid-template-columns:100px 1fr;padding:16px;gap:14px}.solo>div:last-child{grid-column:1/-1}.solo .preview{height:92px}.solo h2{font-size:21px}}
 @media(max-width:520px){.solo{grid-template-columns:1fr;position:relative}.solo .preview{position:absolute;top:10px;right:10px;width:75px;height:70px}.solo h2{padding-right:70px}.solo p{font-size:14px}}
+.link-payment{width:min(17rem,100%);font-size:14px;line-height:1.45;margin-top:12px}
+.liveTile:has(.link-payment)>div:last-child{min-width:0;max-width:17rem}
+.sources{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:#091727;border:1px solid #2c455d;border-radius:12px;margin:6px 0}
+.sources button{padding:9px 10px;font-size:13px;border:0;background:transparent;color:#bad0e1}
+.link-payment .cta{margin-top:5px;width:100%}
+.link-payment details{margin-top:12px}
+.link-payment input{max-width:100%;box-sizing:border-box}
+@media(max-width:900px){.liveTile:has(.link-payment){grid-template-columns:80px minmax(0,1fr);gap:10px}.liveTile:has(.link-payment)>div:last-child{grid-column:1/-1;max-width:none}.link-payment{width:100%}}
 .credits label { display: block; margin-bottom: 6px; }
 .credits input { width: min(100%, 15rem); box-sizing: border-box; }
 .credits #credit-notice { min-height: 1.4em; }

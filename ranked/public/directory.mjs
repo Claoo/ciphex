@@ -2,7 +2,7 @@ import * as e from './ethers.mjs';
 import {maps} from './maps.mjs';
 import {boardFor,economyFor,fundingFor,prizeCost,openingReserve,isOpening,playerFunded} from './openings.mjs';
 import {layout,colors} from './rules.mjs';
-import {backingUnitsPerCreditUnit,creditAmount,creditUnits,creditWallet,visibleBacking} from './credits.mjs';
+import {backingUnitsPerCreditUnit,creditAmount,creditUnits,creditWallet,visibleBacking,encryptedPaymentData} from './credits.mjs';
 const jury=location.pathname==='/jury',role=jury?'jury':'player',root=document.getElementById('root');
 document.title='cipheX · '+(jury?'Jury':'Ranked');
 for(const [rel,href] of [['stylesheet','/directory.css'],['manifest','/'+role+'.webmanifest']]){
@@ -57,8 +57,9 @@ async function identify(){
 }
 function header(){
  return '<header><div class="brand"><svg viewBox="0 0 42 46" width="32" fill="none" stroke="#77f1d4" stroke-width="2.7"><path d="M21 2 39 13v20L21 44 3 33V13Z M12 14v18m18-18v18M12 23h18"/></svg>cipheX</div>'+badge(jury?'JURY':'RANKED')+'<span class="network">● Sepolia</span>'+
+ (!jury&&data.actor?button('chooseWallet','Switch wallet'):'')+
  (!jury&&mode!=='credits'&&data.credits?button('credits','Game Credits'):'')+
- (mode!=='home'?button('home','← Home'):'')+(jury?'<a href="/player">Player ↗</a>':data.actor?button('logout',short(data.actor)+' · Sign out'):button('connect','Connect MetaMask'))+'</header>';
+ (mode!=='home'?button('home','← Home'):'')+(jury?'<a href="/player">Player ↗</a>':data.actor?button('logout',short(data.actor)+' · Sign out'):button('connect','Connect MetaMask')+button('chooseWallet','Choose wallet'))+'</header>';
 }
 const pendingKey=address=>'ciphex.creditPurchase.'+address.toLowerCase();
 const shieldKey=address=>'ciphex.confirmedShield.'+address.toLowerCase();
@@ -90,7 +91,9 @@ function creditsPanel(){
   (creditAccount?'<p>Wallet '+short(e.getAddress(creditAccount))+'</p>':'<p>Connect MetaMask to view your test token balance.</p>')+
   (creditBacking!=null?'<p><b>'+e.formatEther(creditBacking)+' ZAMAMock</b> available to shield.</p>':'')+
   (shield?'<p>Last Shield confirmed in this browser: <b>'+creditAmount(BigInt(shield.units))+' cZAMAMock</b>.</p>':'')+
-  '<p>Use cZAMAMock to pay entry in Player-funded matches.</p>'+
+  '<p>Shield a larger amount once and use it across player-funded games. Your last conversion is not a live balance.</p>'+
+  (data.creditChoice&&creditAccount?'<h3>Play by Link payment</h3>'+sourceOptions(creditAccount)+
+    '<p>Saved for this wallet in this browser. You can change it before paying. SepETH still covers gas.</p>':'')+
   '<p>MetaMask may ask for an approval and a Shield transaction. SepETH pays the transaction gas.</p>'+
   (e.isHexString(tx?.hash,32)?'<a rel="noreferrer" target="_blank" href="https://sepolia.etherscan.io/tx/'+tx.hash+'">Pending transaction on Sepolia ↗</a>':
    shield?'<a rel="noreferrer" target="_blank" href="https://sepolia.etherscan.io/tx/'+shield.hash+'">Confirmed Shield on Sepolia ↗</a>':'')+
@@ -175,20 +178,45 @@ function roomTile(r){
   r.seats.filter(s=>s.address).length+' / '+c.humans+' seats accepted';
  return '<div class="tile">'+pic(m)+'<div><div class="tag">'+(r.invitation>=0?'Invitation':r.host?'Organizer':r.member?'Joined':'Public')+'</div><h3>'+m.name+' · '+r.id.slice(-5)+'</h3><small>'+abbrev(c)+'</small><p>'+availability+'</p></div>'+button('open:'+r.id,'Lobby →')+'</div>'
 }
+const choiceKey=owner=>'ciphex.linkSource.'+owner.toLowerCase();
+function fromCredits(owner,receiver){
+ return receiver&&owner&&localStorage.getItem(choiceKey(owner))==='credits';
+}
+function sourceOptions(owner){
+ const encrypted=fromCredits(owner,true);
+ return '<div class="options sources" role="group" aria-label="Payment source">'+
+  button('source:credits','cZAMAMock',encrypted?'chosen':'')+
+  button('source:backing','ZAMAMock',encrypted?'':'chosen')+'</div>';
+}
+const pendingLink=id=>'ciphex.linkBacking.'+id;
+function savedLink(t){
+ const stored=localStorage.getItem(pendingLink(t.id));
+ return e.isHexString(stored,32)&&stored!==t.makerPayment.rejected?stored:null;
+}
+function paymentPanel(t){
+ const p=t.makerPayment,encrypted=fromCredits(data.actor,p.receiver),price=creditAmount(BigInt(p.amount)/backingUnitsPerCreditUnit);
+ const verify='<details><summary>Already sent funding?</summary><input id="backing-'+t.id+'" aria-label="Funding transaction hash" placeholder="Transaction hash">'+button('recoverBacking:'+t.id,'Verify transaction')+'</details>';
+ if(p.hash)return '<p role="status">Checking your payment on Sepolia. Wait for verification before paying again.</p>'+verify;
+ if(savedLink(t))return '<p>Payment submitted</p>'+button('linkBacking:'+t.id,'Check game funding','cta')+verify;
+ const error=p.error?.startsWith('Encrypted payment declined')?'Payment declined. Check your shielded credits.':
+  p.error?'The previous transaction did not fund this arena.':'';
+ return '<div class="link-payment"><div class="sub">Pay from '+short(data.actor)+'</div>'+
+  (p.receiver?sourceOptions(data.actor):'')+
+  '<p>'+(encrypted?'Use shielded credits. No new conversion.':'Convert ZAMAMock directly into the arena.')+'</p>'+
+  (error?'<p role="status">'+error+'</p>':'')+
+  button('linkBacking:'+t.id,'Pay '+price+(encrypted?' cZAMAMock':' ZAMAMock'),'cta')+verify+'</div>';
+}
+
 function gameTile(t){
  const c=t.config,m=boardFor(c),me=t.users.indexOf(data.actor),done=t.stage==='complete';
  const finalizing=!done&&t.winner!==undefined;
  const status=finalizing?(t.names[t.winner]?t.names[t.winner]+' wins · Finalizing':'No winner · Finalizing'):
-  t.pause||(done?'Replay available':t.stage==='deposits'?'Waiting for deposits':t.stage==='input'?(me===t.turn?'Your turn':t.names[t.turn]+' to move'):t.turn===null?'Preparing the match':'Processing move');
+  t.pause||(done?'Replay available':t.stage==='maker backing'?'Waiting for maker payment':t.stage==='deposits'?'Waiting for deposits':t.stage==='input'?(me===t.turn?'Your turn':t.names[t.turn]+' to move'):t.turn===null?'Preparing the match':'Processing move');
  return '<section class="liveTile">'+pic(m)+'<div><div class="tag">'+status+'</div><h2>'+m.name+' <small>#'+t.id.slice(-5)+'</small></h2><small>'+abbrev(c)+'</small><p>'+t.users.map((a,i)=>t.names[i]).join(' · ')+'</p><div class="sub">'+(t.round?'Round '+t.round+ ' of '+c.rounds+' · ':'')+cash(economyFor(c).stake)+' cZAMAMock</div></div>'+
  '<div>'+link(t.id,done||finalizing?'View results':jury||c.guest||!c.humans||data.actor&&me<0?'Watch':'Continue match','cta')+
  (t.hostedGuest&&!done&&!finalizing?(t.guestClaimed?'<p>Guest joined</p>':t.guestReady?
   button('guestLink:'+t.id,'Copy Play by Link','cta'):t.makerPayment?
-  '<p>Fund '+e.formatEther(t.makerPayment.amount)+' ZAMAMock for this arena.</p>'+
-  (t.makerPayment.hash?'<p>Waiting for two Sepolia confirmations.</p>':
-   (t.makerPayment.error?'<p>The submitted funding could not be verified.</p>':'')+
-   button('linkBacking:'+t.id,!t.makerPayment.error&&localStorage.getItem('ciphex.linkBacking.'+t.id)?'Check game funding':'Fund game','cta'))+
-  '<details><summary>Already sent funding?</summary><input id="backing-'+t.id+'" aria-label="Funding transaction hash" placeholder="Transaction hash">'+button('recoverBacking:'+t.id,'Verify transaction')+'</details>':
+  paymentPanel(t):
   '<p>Guest link available after setup confirms.</p>'):'')+'</div></section>'
 }
 function quickPlay(games){
@@ -230,14 +258,15 @@ function creator(){
  '<h2>'+cash(fee.prizePool)+' <small>cZAMAMock prize pool</small></h2>'+
  '<p>Per '+(humans&&funding==='players'?'player-funded':'sponsored')+' seat · '+cash(fee.territory)+' troops and reserve · '+cash(fee.prize)+' prize contribution · '+cash(fee.fee)+' game fee.</p>'+
  '<p>'+(humans&&funding==='players'?'Each human deposits '+cash(fee.entry)+' cZAMAMock on Sepolia. The sponsor covers NPCs, neutral systems and move gas.':
- guest?'Pay '+cash(fee.stake)+' ZAMAMock into the arena and prepay the gas quote in SepETH. The Game Treasury receives any payouts and keeps unused gas prepayment.':
+ guest?'Pay '+cash(fee.stake)+(data.creditChoice?' from existing cZAMAMock or convert the same amount of ZAMAMock directly':' ZAMAMock')+'. Prepay gas in SepETH. The Game Treasury receives payouts and keeps unused prepayment.':
  'The sponsor covers '+cash(fee.stake)+' cZAMAMock and gas.')+(!guest?' Connect MetaMask to register your payout address on Sepolia.':'')+'</p>'+
+ (guest&&data.creditChoice&&data.actor?'<h3>Pay from '+short(data.actor)+'</h3>'+sourceOptions(data.actor):'')+
  button('create',data.actor?'Create lobby':'Connect and create lobby','cta')+'</section></div>'
 }
 
 function roomPanel(r){
  if(r.checkout)return '<section class="info"><h2>Fund Play by Link</h2>'+
-  '<p>'+e.formatEther(r.checkout.amount)+' SepETH for this match’s gas. You fund the arena with ZAMAMock after it is created.</p>'+
+  '<p>'+e.formatEther(r.checkout.amount)+' SepETH for this match’s gas. Once the arena is created, pay with '+(data.creditChoice?'existing cZAMAMock or ':'')+'ZAMAMock.</p>'+
   (r.checkout.confirmed?'<p>Payment confirmed. Waiting for an available match slot.</p>':
    r.checkout.hash?'<p>Waiting for two Sepolia confirmations.</p>':
    '<p>'+(r.checkout.error?'The submitted transaction could not be verified.':'Review and confirm the exact Sepolia payment in your wallet.')+'</p>'+
@@ -327,45 +356,105 @@ function listen(){
  });
 }
 if(!jury)listen();
-async function paymentWallet(){
+async function chooseWallet(){
+ const w=wallet(),keepCredits=mode==='credits',old=login;
+ try{await w.request({method:'wallet_requestPermissions',params:[{eth_accounts:{}}]})}
+ catch(err){
+  if(err.code!==-32601&&err.code!==4200)throw err;
+  throw Error('Choose your account in MetaMask, then connect it here.');
+ }
+ const [selected]=await w.request({method:'eth_accounts'});
+ if(!selected)throw Error('Choose an account in MetaMask.');
+ if(!login||e.getAddress(selected)!==data.actor){
+  if(old&&login===old){reset();await request('logout',{login:old}).catch(()=>{})}
+  msg('Confirm lobby access for '+short(e.getAddress(selected))+' in MetaMask.');
+  await identify();
+ }
+ if(keepCredits)mode='credits';
+ await refresh(true);
+ msg('Connected '+short(data.actor)+'. Existing seats stay with their registered wallets.');
+}
+async function checkMaker(mm,actor){
+ const [current]=await mm.request({method:'eth_accounts'});
+ if(!current||e.getAddress(current)!==actor||data.actor!==actor||
+    Number(await mm.request({method:'eth_chainId'}))!==11155111)throw Error('The active wallet or network changed.');
+}
+async function paymentWallet(actor=data.actor){
  const mm=wallet(),[current]=await mm.request({method:'eth_requestAccounts'});
- if(e.getAddress(current)!==data.actor)throw Error('Connect the Game Maker’s wallet.');
+ if(!current||e.getAddress(current)!==actor)throw Error('Connect the Game Maker’s wallet.');
  if(Number(await mm.request({method:'eth_chainId'}))!==11155111)await mm.request({method:'wallet_switchEthereumChain',params:[{chainId:'0xaa36a7'}]});
+ await checkMaker(mm,actor);
  return mm;
+}
+// Recover a confirmed payment even after browser storage was cleared.
+async function priorFunding(rpc,t,actor){
+ const p=t.makerPayment;
+ if(!p.receiver)return null;
+ const receiver=new e.Contract(p.receiver,['function lastBlock(address,address) view returns(uint256)',
+  'event FundingChecked(address indexed arena,address indexed maker,bytes32 indexed room,bytes32 result)'],rpc);
+ const block=Number(await receiver.lastBlock(t.match,actor));
+ if(!block)return null;
+ const events=await receiver.queryFilter(receiver.filters.FundingChecked(t.match,actor,e.id(t.id)),block,block);
+ if(!events.length)throw Error('A previous payment is still syncing. Try again shortly.');
+ const hash=events.at(-1).transactionHash;
+ return hash===p.rejected?null:hash;
 }
 async function fundLinkBacking(id,recover){
  const t=data.games.find(row=>row.id===id&&row.makerPayment);
  if(!t)throw Error('The game is not waiting for funding.');
- const key='ciphex.linkBacking.'+id;
- let hash=recover?$('backing-'+id).value.trim():t.makerPayment.error?null:localStorage.getItem(key);
- if(recover&&!/^0x[0-9a-f]{64}$/i.test(hash))throw Error('Enter a valid Sepolia transaction hash.');
+ const p=t.makerPayment,actor=data.actor,key=pendingLink(id);
+ let hash=recover?$('backing-'+id).value.trim():p.hash||savedLink(t);
+ if(recover&&!e.isHexString(hash,32))throw Error('Enter a valid Sepolia transaction hash.');
  if(!hash){
-  const {token,wrapper,amount}=t.makerPayment;
-  const mm=await paymentWallet(),from=data.actor,rpc=new e.BrowserProvider(mm);
-  const asset=new e.Interface(['function approve(address,uint256)','function allowance(address,address) view returns(uint256)']);
-  const allowance=asset.decodeFunctionResult('allowance',await rpc.call({to:token,data:asset.encodeFunctionData('allowance',[from,wrapper])}))[0];
-  if(allowance<BigInt(amount)){
-   const approval=await mm.request({method:'eth_sendTransaction',params:[{from,to:token,data:asset.encodeFunctionData('approve',[wrapper,amount])}]});
-   const receipt=await rpc.waitForTransaction(approval,1,120000);
-   if(receipt?.status!==1)throw Error('Wait for the ZAMAMock approval before funding the match.');
+  const mm=await paymentWallet(actor),rpc=new e.BrowserProvider(mm);
+  hash=await priorFunding(rpc,t,actor);
+  if(!hash){
+   const {token,wrapper,amount,receiver}=p;
+   let call;
+   if(fromCredits(actor,receiver)){
+    msg('Encrypting the payment in your browser…');
+    const {encryptEntry}=await import('./encrypt.js');
+    const encrypted=await encryptEntry(BigInt(amount)/backingUnitsPerCreditUnit,wrapper,actor);
+    call=encryptedPaymentData(e,receiver,id,t.match,encrypted);
+   }else{
+    const asset=new e.Interface(['function approve(address,uint256)','function allowance(address,address) view returns(uint256)']);
+    const balance=await visibleBacking(e,mm,data.credits,actor);
+    if(balance===null||balance<BigInt(amount))throw Error('Insufficient ZAMAMock. Choose cZAMAMock if you already shielded your credits.');
+    const allowance=asset.decodeFunctionResult('allowance',await rpc.call({to:token,data:asset.encodeFunctionData('allowance',[actor,wrapper])}))[0];
+    if(allowance<BigInt(amount)){
+     await checkMaker(mm,actor);
+     const approval=await mm.request({method:'eth_sendTransaction',params:[{from:actor,to:token,data:asset.encodeFunctionData('approve',[wrapper,amount])}]});
+     const receipt=await rpc.waitForTransaction(approval,1,120000);
+     if(receipt?.status!==1)throw Error('Wait for the ZAMAMock approval before funding the match.');
+    }
+    call=new e.Interface(['function wrap(address,uint256)']).encodeFunctionData('wrap',[t.match,amount]);
+   }
+   await checkMaker(mm,actor);
+   if(savedLink(t))throw Error('A payment is already pending for this game.');
+   hash=await mm.request({method:'eth_sendTransaction',params:[{from:actor,to:wrapper,data:call}]});
   }
-  await paymentWallet();
-  const wrapCall=new e.Interface(['function wrap(address,uint256)']);
-  hash=await mm.request({method:'eth_sendTransaction',params:[{from,to:wrapper,data:wrapCall.encodeFunctionData('wrap',[t.match,amount])}]});
  }
- localStorage.setItem(key,hash);
+ if(!recover)localStorage.setItem(key,hash);
  try{
   const result=await request('fundGuest',{id,hash});
   if(result.ok)localStorage.removeItem(key);
-  msg(result.ok?'Arena funding confirmed. Preparing Play by Link.':'Payment submitted. Check again after two Sepolia confirmations.');
+  msg(result.ok?'Arena funding confirmed. Preparing Play by Link.':'Payment submitted. Waiting for confirmation and verification.');
  }catch(err){
-  if(/revert|does not match|valid Sepolia/i.test(err.message))localStorage.removeItem(key);
+  if(localStorage.getItem(key)===hash&&/revert|does not match|Encrypted payment declined/.test(err.message))localStorage.removeItem(key);
   throw err;
  }
  await refresh(true);
 }
+
 async function action(key){
  const [op,v]=key.split(':'),i=Number(v);
+ if(op==='chooseWallet'&&!jury)return chooseWallet();
+ if(op==='source'&&!jury){
+  const address=mode==='credits'?creditAccount:data.actor;
+  if(!address)throw Error('Connect a wallet to choose how you pay.');
+  if(!['credits','backing'].includes(v))throw Error('Invalid source.');
+  localStorage.setItem(choiceKey(address),v);render();return;
+ }
  if(op==='home'){mode='home';selected=null;history.replaceState(null,'','/'+role);code=null}
  else if(op==='credits'&&!jury){mode='credits';await updateCreditAccount()}
  else if(['shield-credits','claim-credits','check-credits'].includes(op)){await creditAction(op);return}

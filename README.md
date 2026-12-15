@@ -26,15 +26,23 @@ Configured organizers can start sponsored or player-funded rooms. Other players 
 | --- | --- | --- |
 | Sponsored | The sponsor covers the arena and gas. This includes NPC-only demos and sponsored guest seats. | Registered humans use a wallet. A guest uses a private link. |
 | Player-funded | Each human deposits cZAMAMock and pays the gas for that deposit. The sponsor covers NPCs, neutral systems and move gas. | Each human needs a registered Sepolia wallet, shielded credits and SepETH. |
-| Play by Link | The Game Maker prepays gas in SepETH and funds the arena with ZAMAMock. | One guest can play against NPCs in a browser without a wallet or payment. |
+| Play by Link | The Game Maker prepays gas in SepETH and pays from existing cZAMAMock or converts ZAMAMock directly into the arena. | One guest can play against NPCs in a browser without a wallet or payment. |
 
 Select a system to center the board and see its actions. **Attack** targets an opposing or neutral system. **Transfer** moves troops from neighboring systems you own. **Reinforce** draws from your reserve.
+
+### Choose a wallet and shield once
+
+Use **Choose wallet** or **Switch wallet** to select a MetaMask account before starting or joining a room. Existing seats and payment obligations stay with their registered accounts. A guest plays through a browser session and cannot spend the maker's wallet balance.
+
+In **Game Credits**, enter a larger amount and select **Shield and get credits** once. Choose **cZAMAMock** under **Play by Link payment** to reuse those credits. The browser remembers this choice separately for each wallet. You can change it on the match card before submitting payment. The last conversion shown in this browser is a receipt. It does not show how much remains.
+
+With **cZAMAMock**, the browser encrypts the stake and submits one ERC-7984 transfer. [LinkCredits](ranked/contracts/LinkCredits.sol) forwards the exact stake to the designated arena. The wrapper refunds rejected transfers, including duplicate payments by the same maker through this receiver. Only the funding result is decrypted. The stake schedule, wallet addresses and SepETH gas remain public. A successful transaction alone does not establish that the arena received the funds.
 
 ### Play by Link
 
 1. Connect the Game Maker wallet in **Player**, select **Create Play by Link**, choose the map and rounds, then approve the quote.
 2. Select **Prepay gas**. After two Sepolia confirmations and when a slot is available, the server creates the arena.
-3. In **My matches**, select **Fund game**. Keep the required **ZAMAMock** in the maker wallet. This step wraps the tokens directly into the arena. Using **Shield and get credits** first would put cZAMAMock in your personal wallet.
+3. In **My matches**, choose **cZAMAMock** to spend existing credits or **ZAMAMock** to wrap public tokens directly into the arena. Verify the wallet and amount on the card, then select **Pay**. The public token path may require an approval first.
 4. Once the map opens, select **Copy Play by Link** and send it privately. The first browser session to claim the link gets the seat. Copying a new link before anyone joins invalidates the previous one. The guest should return with the same browser profile and keep its site data.
 
 The Game Treasury receives arena payouts and keeps unused gas prepayment. If a payment was already sent, use the transaction verification option with its hash before paying again.
@@ -55,6 +63,7 @@ The organizer or Game Maker signs the funding terms for each new match. The fact
 | --- | --- | --- |
 | RankArenaV7 implementation | [`0x6fCAab55016349039022A566045B6ae4Aef21EC2`](https://sepolia.etherscan.io/address/0x6fCAab55016349039022A566045B6ae4Aef21EC2) | [Block 12344736](https://sepolia.etherscan.io/tx/0x443d78b065c2e4a61751a6360a5e714f1dc8d4af34a6810da00664ba714044b5) |
 | GameFactory | [`0xA6396C0B8465DcF230d65d10EB33BC6912fd16eD`](https://sepolia.etherscan.io/address/0xA6396C0B8465DcF230d65d10EB33BC6912fd16eD) | [Block 12344737](https://sepolia.etherscan.io/tx/0xaea15efa450a7c2f4d8135f8fed5d9ffcf3770c2af1f700394739dddd29715e1) |
+| LinkCredits | [`0x5dc581947f48fC17e611356EeE1c809bBeF5bAFe`](https://sepolia.etherscan.io/address/0x5dc581947f48fC17e611356EeE1c809bBeF5bAFe) | [Block 12345529](https://sepolia.etherscan.io/tx/0x53b5d015268b144231bbde2f89a0d99a3cf8eceb882df554206ffd6c75b15f54) |
 
 The v7 release checks included 42 read-only creation simulations against this factory across all seven maps and a public Play by Link quote. The contract tests below use mock FHE. The linked replays document earlier deployments.
 
@@ -89,6 +98,8 @@ Use a dedicated sponsor funded with SepETH and an 18-decimal backing token. For 
 1. Copy [.env.example](.env.example) to `.env`. Set the sponsor, backing token, wrapper, gas budget and comma-separated organizer addresses. A human seat's registered wallet is its payout recipient.
 2. Set `CIPHEX_KEEPER_FILE` to a local file containing the dedicated Sepolia signer's hex key. The container's `node` user needs read access. The Compose overlay mounts the file read-only. Keep the key and both match volumes private.
 3. Run `docker compose -f compose.yaml -f compose.sepolia.yaml up --build`. In Player, connect an organizer wallet, create a regular room and sign the start terms. The first signed start provisions the shared contracts within the displayed gas cap. Play by Link becomes available once the factory is ready.
+
+For optional encrypted Play by Link funding, deploy [LinkCredits](ranked/contracts/LinkCredits.sol) with your ERC-7984 wrapper, your v7 factory and your v4 factory (use the zero address if there is no v4 deployment). Set `CIPHEX_LINK_CREDITS` to that receiver and restart your app. Without this setting, the standalone app supports direct ZAMAMock conversion for Play by Link. Player-funded entries always use shielded credits.
 
 The server checks the chain ID, the wrapper's underlying asset and conversion rate, and the funded amount in the confirmed transfer. The sponsor signs deployment, play, publication and settlement transactions. Its backing balance and reserved gas limit how many matches can start.
 

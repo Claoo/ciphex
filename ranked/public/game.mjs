@@ -61,6 +61,7 @@ function bars(){
 }
 const stages={provision:'Checking Ranked contracts',start:'Preparing the match',create:'Creating the match and game accounts',shield:'Funding the match in cZAMAMock',proof:'Checking encrypted funding',open:'Opening the map',private:'KMS · updating player views',input:'Waiting for a move',order:'Order received',npc:'NPC is preparing a move',kms:'Zama · verifying the result',settling:'Ending the match',settle:'Settling the match fund',archive:'Reconstructing the map',complete:'Replay available'};
 function stage(){
+ if(g.stage==='maker backing')return 'Waiting for the Game Maker to fund the arena';
  if(g.stage==='cancel')return g.pause||'Sepolia · returning the encrypted balance';
  if(g.stage==='payout')return g.pause||'Zama · confirming the transferred amounts';
  if(g.stage==='deposits')return g.pause||'Waiting for confirmed player deposits';
@@ -382,7 +383,7 @@ function gameScreen(){
   :6;
  const extra=deploying?sharedDeployments:0;
  const setupTotal=4+batches+extra;
- if(!f)return nav()+'<section class="card"><div class="mini">'+mapSvg(true)+'</div><div><div class="tag">'+m.name+' · '+m.cells.length+' systems</div><h2>'+(g.pause?'Setup is on hold':stage())+'</h2><progress max="'+setupTotal+'" value="'+g.receipts.length+'"></progress><p>'+g.receipts.length+' / '+setupTotal+' confirmed transactions · <span data-clock="'+g.since+'"></span></p><p>'+(g.pause?'You can return to this match at any time.':mine()?'Your session is active. Waiting for the map to open.':'The server is preparing the map. You can return at any time.')+'</p>'+pauseHelp()+(!mine()&&!jury&&g.config.humans&&g.accounts.length===m.n?login():'')+'</div></section>'+ledger();
+ if(!f)return nav()+'<section class="card"><div class="mini">'+mapSvg(true)+'</div><div><div class="tag">'+m.name+' · '+m.cells.length+' systems</div><h2>'+(g.pause?'Setup is on hold':stage())+'</h2><progress max="'+setupTotal+'" value="'+g.receipts.length+'"></progress><p>'+g.receipts.length+' / '+setupTotal+' confirmed transactions · <span data-clock="'+g.since+'"></span></p><p>'+(g.pause?'You can return to this match at any time.':g.stage==='maker backing'?'The maker can complete payment in My matches.':mine()?'Your session is active. Waiting for the map to open.':'The server is preparing the map. You can return at any time.')+'</p>'+pauseHelp()+(!mine()&&!jury&&g.config.humans&&g.accounts.length===m.n?login():'')+'</div></section>'+ledger();
  const moves=g.frames.filter(x=>x.move),last=moves.at(-1)?.move,recap=turnRecap(f);
  const guestWelcome=g.config.guest&&!jury&&!mine()&&(guestLink||guestKey())?
   '<section class="info"><h2>Join '+m.name+' as a guest</h2><p>Play in this browser without MetaMask. '+
@@ -411,7 +412,8 @@ function fundingScreen(){
  return '<section class="info" aria-labelledby="deposit-title"><h1 id="deposit-title">Fund this match</h1>'+
   '<p>'+amount(f.perPlayer)+' cZAMAMock per human player · '+paid+' of '+f.paid.length+' deposits verified.</p>'+
   '<p>Deposit deadline '+new Date(f.deadline*1000).toLocaleString()+'. The sponsor funds NPCs and neutral systems and pays move gas.</p>'+
-  '<ul>'+f.paid.map((value,seat)=>'<li>'+names[seat]+' · '+(value?'Deposit verified':'Waiting for deposit')+'</li>').join('')+'</ul>'+
+  '<ul>'+f.paid.map((value,seat)=>'<li>'+names[seat]+' · '+short(g.users[seat])+(seat===depositSeat?' (selected)':'')+' · '+(value?'Deposit verified':'Waiting for deposit')+'</li>').join('')+'</ul>'+
+  (jury||expired?'':btn('Choose wallet','chooseWallet','',!!busy)) +
   (jury?'':btn(verified?'Deposit verified':'Deposit '+amount(f.perPlayer)+' cZAMAMock','deposit','cta',!!busy||!online||expired||verified||paid===f.paid.length))+
   (jury||verified||expired?'':' <a href="/player#credits='+encodeURIComponent(id)+'&amp;amount='+encodeURIComponent(f.perPlayer)+'">Get Game Credits</a>')+
   (depositHash?'<p>'+scan(depositHash,'View submitted deposit','tx')+(verified?' · Verified.':' · The game is checking acceptance.')+'</p>':'')+
@@ -702,6 +704,14 @@ root.addEventListener('click',ev=>{
  }
  if(k==='login')return task('Confirm in MetaMask',loginWallet);
  if(k==='joinGuest')return task('Opening guest seat',async()=>{await loginGuest();guestRecoverFailed=false});
+ if(k==='chooseWallet'&&!jury)return task('Choose your registered wallet in MetaMask',async()=>{
+  const mm=provider();
+  await mm.request({method:'wallet_requestPermissions',params:[{eth_accounts:{}}]});
+  const [account]=await mm.request({method:'eth_accounts'});
+  depositSeat=account?g.users.indexOf(e.getAddress(account)):-1;
+  depositHash='';
+  if(depositSeat<0)throw Error('Choose a wallet registered for this game.');
+ });
  if(k==='deposit'&&!jury)return task('Confirm deposit in MetaMask',deposit);
  if(k==='cancelMatch'&&g.cancellation&&!jury)return task('Confirm cancellation in MetaMask',signCancel);
  if(k==='logout'){forget();screen='home';lastFrame='';void refresh(true)}

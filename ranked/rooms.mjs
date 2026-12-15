@@ -114,7 +114,7 @@ export function startMessage(r,wei,nonce){
  return ['cipheX Ranked · Sepolia 11155111','Start '+name+' / '+r.id,
   ...ranked,...(isOpening(r.config)?['Map seed '+r.config.seed+' / starting seat selected at creation']:[]),
   'Players: '+r.seats.map((s,i)=>s.address+' → '+capitals[i]).join(', '),'NPC: '+r.config.npcs+' / Rounds: '+r.config.rounds,
-  r.config.funding==='maker'?'Game Maker: '+stake+' ZAMAMock for the arena and '+wei+' wei in prepaid test gas. Unused prepayment and arena payouts stay with the Game Treasury.':
+  r.config.funding==='maker'?'Game Maker: '+stake+(r.config.creditChoice?' cZAMAMock from existing credits or the same amount in ZAMAMock':' ZAMAMock')+' for the arena and '+wei+' wei in prepaid test gas. Unused prepayment and arena payouts stay with the Game Treasury.':
    'Sponsor: '+(ownFunds?sponsored:stake)+' cZAMAMock / maximum '+wei+' wei in test gas',
   'Revision '+r.revision+' / '+nonce].join('\n');
 }

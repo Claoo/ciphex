@@ -16,6 +16,11 @@ export function creditAmount(value){
  const fraction=String(value%scale).padStart(6,'0').replace(/0+$/,'');
  return fraction?whole+'.'+fraction:String(whole);
 }
+export function encryptedPaymentData(e,receiver,room,arena,input){
+ const data=e.AbiCoder.defaultAbiCoder().encode(['bytes32','address'],[e.id(room),arena]);
+ const token=new e.Interface(['function confidentialTransferAndCall(address,bytes32,bytes,bytes)']);
+ return token.encodeFunctionData('confidentialTransferAndCall',[receiver,input.encryptedValues[0],input.inputProof,data]);
+}
 export async function visibleBacking(e,wallet,config,address){
  if(Number(await wallet.request({method:'eth_chainId'}))!==11155111)return null;
  const abi=new e.Interface(['function balanceOf(address) view returns(uint256)']);
