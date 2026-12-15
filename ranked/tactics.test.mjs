@@ -54,6 +54,49 @@ test('transfer and reinforcement prepare a reachable frontier, with no transfer 
  assert.equal(act({...view,balances:{0:1,1:10}},1).kind,1);
 });
 
+test('spends reserve to hold a threatened capital and keeps part of the reserve',()=>{
+ const home=m.homes[0],attacker=m.links[home].find(i=>i>=0);
+ const owners=m.initial.slice();
+ const balances={[home]:1};
+ for(const i of m.links[home]){
+  if(i<0)continue;
+  owners[i]=i===attacker?1:0;
+  if(i!==attacker)balances[i]=1;
+ }
+ assert.equal(defence(m,owners,home),4);
+ const view={balances,types:0,reserve:20,found:{}};
+ const decision=tactical(m,owners,0,view,{},1);
+ assert.deepEqual(decision.order,{kind:3,target:home,parts:[[255,5]],amount:5});
+ assert.equal(decision.defensive,true);
+ const partial=tactical(m,owners,0,{...view,reserve:2},{},1);
+ assert.deepEqual(partial.order.parts,[[255,2]]);
+ assert.equal(partial.order.target,home);
+ assert.equal(tactical(m,owners,0,view,{},1,{defendCapital:false}).defensive,undefined);
+ const spare=m.links[home].find(i=>owners[i]===0);
+ const transfer=tactical(m,owners,0,{...view,reserve:0,balances:{...balances,[spare]:9}},{},1);
+ assert.deepEqual(transfer.order,{kind:2,target:home,parts:[[spare,5]],amount:5});
+});
+
+test('reinforces an approach before enemies reach the capital',()=>{
+ const map=layout(4),home=map.homes[0];
+ const approaches=g=>map.links[g].filter(i=>i>=0&&i!==home&&!map.links[home].includes(i)&&!map.homes.includes(i));
+ const gateway=map.links[home].find(g=>g>=0&&!map.homes.includes(g)&&approaches(g).length>=2);
+ const enemies=approaches(gateway).slice(0,2);
+ const owners=map.initial.slice();
+ owners[gateway]=0;
+ const balances={[home]:1,[gateway]:1};
+ for(const i of map.links[gateway]){
+  if(i<0||map.homes.includes(i))continue;
+  owners[i]=enemies.includes(i)?1:0;
+  if(owners[i]===0)balances[i]=1;
+ }
+ const decision=tactical(map,owners,0,{balances,types:0,reserve:20,found:{}},{},2);
+ assert.equal(decision.order.kind,3);
+ assert.equal(decision.order.target,gateway);
+ assert(decision.order.amount+1+defence(map,owners,gateway)>=12);
+ assert.match(decision.reason,/protect the approach/);
+});
+
 test('policy comparison is deterministic and leaves the board unchanged',()=>{
  for(let n=2;n<=8;n++){
   const map=layout(n),initial=generate(map,100000*n);

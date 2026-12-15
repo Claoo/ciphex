@@ -313,6 +313,8 @@ async function snapshot(receipt,order){
  const block={blockTag:receipt.block};
  const [o,alive,slot,ended,winner,step,[balances,masks]]=await Promise.all(['board','alive','slot','ended','winner','step','cells'].map(fn=>game[fn](block)));
  const owners=o.map(Number);assert.equal(Number(step),s.frames.length);
+ const withdrew=order?.kind===4;
+ if(withdrew)assert(!(Number(alive)&(1<<order.seat))&&!owners.includes(order.seat),'Withdrawn seat still active');
  const old=s.frames.at(-1),views=[];
  const move=order?{kind:order.kind,seat:order.seat,target:order.target,sources:order.sources,result:order.result,hash:receipt.hash,started:order.started,reason:order.reason}:null;
  for(let i=0;i<n;i++){
@@ -321,9 +323,12 @@ async function snapshot(receipt,order){
   const own=owners.flatMap((owner,j)=>owner===i?[j]:[]);
   const dirty=own.filter(j=>!old||old.owners[j]!==i||order&&[...order.sources,order.target].includes(j));
   const actor=order?.seat===i;
-  const [rh,th]=!old||actor?await game.stateOf(i,block):[];
+  // Settlement clears the reserve with a contract-only encrypted zero.
+  // A confirmed withdrawal leaves the seat's discoveries intact.
+  if(actor&&withdrew)v.reserve=0;
+  const [rh,th]=!old||(actor&&!withdrew)?await game.stateOf(i,block):[];
   const mask=actor&&(order.result&2)?masks[order.target]:null;
-  const paid=actor&&order.kind===4?await game.payouts(i,block):null;
+  const paid=actor&&withdrew?await game.payouts(i,block):null;
   const answer=Number(winner)===i?await game.answer(block):null;
   const clear=await decrypt(i,[...dirty.map(j=>balances[j]),rh,th,mask,paid,answer]);
   for(const j of own)v.balances[j]=dirty.includes(j)?clear[balances[j]]:prior.balances[j];
@@ -630,8 +635,10 @@ async function directoryApi(body,queue,status,preview){
  if(op==='list'){
   const {free,share,held,treasury}=await status();
   const ready=!!(await readRecord(manifests[5]))?.addresses?.GameFactory;
-  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,rooms:rooms.map(r=>present(r,actor,body.code)).filter(Boolean),
-    games:Array.from(tables.values(),t=>t.summary()).filter(t=>t.stage!=='cancelled').reverse()};
+  const player=body.scope==='player';
+  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,
+    rooms:rooms.map(r=>present(r,actor,body.code)).filter(r=>r&&(!player||r.member||r.invitation>=0||r.openPublicSeats>0)),
+    games:Array.from(tables.values(),t=>t.summary()).filter(t=>t.stage!=='cancelled'&&(!player||t.users.includes(actor))).reverse()};
  }
  check(actor,'Reconnect your wallet to access the lobby.');
  if(['room','quote','start'].includes(op))

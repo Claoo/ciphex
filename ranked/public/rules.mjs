@@ -21,6 +21,28 @@ export function defence(m,owners,i){
  return ok.filter((v,k)=>v&&ok[(k+5)%6]).length;
 }
 export function label(m,o,i){return [o[i]===m.n?0:o[i]+1,m.labels[i],defence(m,o,i)].join('-')}
+export function turnHistory(frames,seat){
+ const current=frames.at(-1);
+ if(!current)return {firstTurn:true,events:[],lost:[]};
+ let start=frames.length-1;
+ while(start>0&&frames[start].move?.seat!==seat)start--;
+ const baseline=frames[start];
+ const ownershipChanges=(before,after)=>before.flatMap((from,system)=>{
+  const to=after[system];
+  return to===undefined||from===to?[]:[{system,from,to}];
+ });
+ const events=frames.slice(start+1).flatMap((frame,index)=>{
+  const before=frames[start+index].owners,{move}=frame;
+  const changes=ownershipChanges(before,frame.owners);
+  if(!(move?.kind||changes.length))return [];
+  return [{
+   seat:move?.seat,kind:move?.kind,target:move?.target,result:move?.result,
+   defender:before[move?.target],changes
+  }];
+ });
+ const lost=ownershipChanges(baseline.owners,current.owners).filter(change=>change.from===seat);
+ return {firstTurn:baseline.move?.seat!==seat,events,lost};
+}
 export function progress(types=0){
  const bits=(k,n)=>Array.from({length:n},(_,i)=>(types>>(i+k))&1).reduce((a,b)=>a+b,0);
  return [bits(10,3),bits(0,6),bits(6,4)]

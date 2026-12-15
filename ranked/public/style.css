@@ -203,3 +203,21 @@
   .finish-net { grid-column: 2 / -1; }
   .finish-breakdown { grid-column: 2 / -1; }
 }
+.turn-history {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 1px solid #29405a;
+  border-radius: 12px;
+  background: #101b2a;
+}
+.turn-history h2 { margin: 0 0 6px; font-size: 1rem; }
+.turn-history-summary { margin: 4px 0; color: #b7c8db; font-size: .88rem; }
+.turn-history-lost { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; color: #ffb6a4; }
+.turn-history-lost ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 0; }
+.turn-history-lost li { background: #412b35; border-radius: 5px; padding: 2px 6px; font-size: .82rem; }
+.turn-history-events { padding-inline-start: 1.3rem; padding-inline-end: 8px; margin: 8px 0 0; font-size: .88rem; }
+.turn-history-events li { margin-block: 3px; }
+.turn-history-events small { display: block; color: #b7c8db; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .turn-history { padding: 10px 12px; }
+}

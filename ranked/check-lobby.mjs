@@ -77,10 +77,26 @@ async function launch(id,revision){
 }
 await launch(id,3);assert.deepEqual(entries.at(-1).users,[a.address,b.address]);
 assert.deepEqual(entries.at(-1).config.capitals,[6,5,2,3,4,1,0,7]);
-await launch((await room(0)).id,0);assert.deepEqual(entries.at(-1).users,[]);
+const npc=(await room(0)).id;
+await launch(npc,0);assert.deepEqual(entries.at(-1).users,[]);
+const player={scope:'player'};
+const directory=(login,extra={})=>post('list',login,{...player,...extra});
+assert.deepEqual((await directory(x)).games.map(game=>game.id),[id]);
+assert.deepEqual((await directory(y)).games.map(game=>game.id),[id]);
+assert.deepEqual((await directory(z)).games,[]);
+assert.deepEqual((await directory(null)).games,[]);
+assert.deepEqual((await post('list',null,{scope:'jury'})).games.map(game=>game.id),[npc,id]);
+const reserved=await room(2,'public');
+await post('reserve',x,{...reserved,seat:1,revision:0,address:b.address});
+assert(!(await directory(z)).rooms.some(r=>r.id===reserved.id));
+assert(!(await directory(null)).rooms.some(r=>r.id===reserved.id));
+assert((await directory(y)).rooms.some(r=>r.id===reserved.id&&r.invitation===1&&r.openPublicSeats===0));
+assert((await directory(x)).rooms.some(r=>r.id===reserved.id&&r.host));
 const pub=await room(2,'public');
+assert((await directory(null)).rooms.some(r=>r.id===pub.id&&r.openPublicSeats===1));
 const rows=await Promise.allSettled([y,z].map(w=>post('join',w,{...pub,revision:0,seat:1})));
 assert.equal(rows.filter(r=>r.status==='fulfilled').length,1);
+assert(!(await directory(null)).rooms.some(r=>r.id===pub.id));
 assert.deepEqual(queued.map(q=>q[1].op),['sync','sync']);
-console.log('PASS',count,'configurations, signed login/start, replay protection, isolation, private address, admission limit, bots, public race. No RPC.');
+console.log('PASS',count,'configurations, signed login/start, replay protection, private address, public seats, wallet-scoped matches and public race. No RPC.');
 process.exit(0);

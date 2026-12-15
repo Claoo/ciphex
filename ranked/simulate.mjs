@@ -30,13 +30,14 @@ export function generate(m,seed){
  }
  return {troops,pieces};
 }
-export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='greedy',initiative=0){
+export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='greedy',initiative=0,defendedSeat){
  const {n,homes}=m,owners=m.initial.slice(),t=board.troops.slice(),alive=homes.map(()=>true);
  for(const i of homes)t[i]=capital;
  const initialTotal=t.reduce((a,b)=>a+b,0);
  const views=homes.map(i=>({blocked:{},balances:{[i]:capital},reserve,found:{},types:0}));
  let actions=0,passes=0,attacks=0,captures=0,winner=-1,peak=10,firstU=0,spent=0;
- assert(['greedy','baseline','tactical'].includes(policy));
+ assert(['greedy','baseline','tactical','capital'].includes(policy));
+ const tacticalPolicy=policy==='tactical'||policy==='capital';
  const books=homes.map(()=>({}));
  const blockedStart=policy==='greedy'?0:homes.filter(src=>m.links[src].every(j=>j<0||capital-1<=t[j]+defence(m,owners,j))).length;
  let transfers=0,reinforcements=0,repeatLosses=0,wonRound=0,missedPass=0,strandedPass=0,combined=0,firstTry=0;
@@ -46,15 +47,32 @@ export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='g
   for(let player=0;player<n;player++)observe(books[player],m,owners,player,move,player===seat?o.amount:undefined);
  }
  const visited=new Set(),wonBy=homes.map(()=>0),firstCapture=homes.map(()=>0),reachable=homes.map(()=>false);
+ const capitalStats=homes.map(()=>({turns:0,exposed:0,eliminated:0,reinforce:0,transfer:0,defensive:0,preventive:0}));
+ function capitalExposed(home,seat){
+  const threats=new Array(n).fill(0);
+  for(const src of m.links[home]){
+   const enemy=owners[src];
+   if(src>=0&&enemy!==seat&&enemy<n&&alive[enemy])threats[enemy]+=Math.max(0,t[src]-1);
+  }
+  return Math.max(...threats)>t[home]+defence(m,owners,home);
+ }
  for(let slot=0;slot<n*rounds;slot++){
   const seat=(slot+initiative)%n;if(!alive[seat])continue;
   const v=views[seat],round=1+Math.floor(slot/n);
-  if(round===1&&policy==='tactical'){
+  if(round===1&&tacticalPolicy){
    const src=homes[seat];
    reachable[seat]=m.links[src].some(j=>j>=0&&owners[j]===n&&t[src]-1>t[j]+defence(m,owners,j));
    if(m.opening||m.independent)assert(reachable[seat],'Opening lost before seat '+seat);
   }
-  const {order:o}=policy==='tactical'?tactical(m,owners,seat,v,books[seat],rounds-round+1):decide(m,owners,seat,v);
+  const defendCapital=policy==='capital'&&(defendedSeat===undefined||defendedSeat===seat);
+  const {order:o,defensive}=tacticalPolicy?tactical(m,owners,seat,v,books[seat],rounds-round+1,{defendCapital}):decide(m,owners,seat,v);
+  const stats=capitalStats[seat];
+  stats.turns++;
+  if(capitalExposed(homes[seat],seat))stats.exposed++;
+  if(defensive){
+   stats.defensive++;
+   if(o.target!==homes[seat])stats.preventive++;
+  }
   actions++;
   const j=o.target;
   if(o.kind===0){
@@ -66,11 +84,13 @@ export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='g
   }
   if(o.kind===2){
    track(seat,o,1);transfers++;
+   if(j===homes[seat])stats.transfer++;
    for(const [src,a]of o.parts){t[src]-=a;v.balances[src]=t[src];assert(t[src]>0)}
    t[j]+=o.amount;assert(t[j]<=10);v.balances[j]=t[j];continue
   }
   if(o.kind===3){
    track(seat,o,1);reinforcements++;
+   if(j===homes[seat])stats.reinforce++;
    v.reserve-=o.amount;spent+=o.amount;t[j]+=o.amount;v.balances[j]=t[j];continue
   }
   assert.equal(o.kind,1);attacks++;
@@ -90,6 +110,7 @@ export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='g
    delete views[victim].balances[j];
    if(homes[victim]===j&&alive[victim]){
     alive[victim]=false;
+    capitalStats[victim].eliminated++;
     v.types|=views[victim].types&1023;
     for(let i=0;i<t.length;i++)if(owners[i]===victim)owners[i]=n;
     views[victim].balances={};
@@ -108,7 +129,7 @@ export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='g
  }
  const used=views.map(v=>reserve-v.reserve);
  assert.equal(t.reduce((a,b)=>a+b,0),initialTotal+spent);
- return {firstCapture,reachable,completedU:views.map(v=>(v.types&7168)===7168),missedPass,strandedPass,combined,firstTry,transfers,reinforcements,repeatLosses,blockedStart,wonRound,actions,passes,attacks,captures,winner,spent,peak,firstU,used,visited:visited.size,stuck:wonBy.filter(x=>x===0).length,
+ return {firstCapture,reachable,capitalStats,completedU:views.map(v=>(v.types&7168)===7168),missedPass,strandedPass,combined,firstTry,transfers,reinforcements,repeatLosses,blockedStart,wonRound,actions,passes,attacks,captures,winner,spent,peak,firstU,used,visited:visited.size,stuck:wonBy.filter(x=>x===0).length,
   unlocked:views.filter(v=>(v.types&7168)===7168).length};
 }
 function run(count,reserves,avoid,rounds=15,capital=10){

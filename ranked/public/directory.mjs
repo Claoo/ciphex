@@ -167,7 +167,10 @@ async function creditAction(op){
 }
 function roomTile(r){
  const c=r.config,m=layout(c.humans+c.npcs);
- return '<div class="tile">'+pic(m)+'<div><div class="tag">'+(r.invitation>=0?'Invitation':r.host?'Organizer':r.member?'Joined':'Public')+'</div><h3>'+m.name+' · '+r.id.slice(-5)+'</h3><small>'+abbrev(c)+'</small><p>'+r.seats.filter(s=>s.address).length+' / '+c.humans+' seats accepted</p></div>'+button('open:'+r.id,'Lobby →')+'</div>'
+ const count=r.openPublicSeats;
+ const availability=!r.member&&r.invitation<0&&count>0?count+' public '+(count===1?'seat':'seats')+' open':
+  r.seats.filter(s=>s.address).length+' / '+c.humans+' seats accepted';
+ return '<div class="tile">'+pic(m)+'<div><div class="tag">'+(r.invitation>=0?'Invitation':r.host?'Organizer':r.member?'Joined':'Public')+'</div><h3>'+m.name+' · '+r.id.slice(-5)+'</h3><small>'+abbrev(c)+'</small><p>'+availability+'</p></div>'+button('open:'+r.id,'Lobby →')+'</div>'
 }
 function gameTile(t){
  const c=t.config,m=boardFor(c),me=t.users.indexOf(data.actor),done=t.stage==='complete';
@@ -180,22 +183,24 @@ function gameTile(t){
 function quickPlay(games){
  if(data.actor&&data.canHost===false)return '';
  const pending=data.rooms.find(r=>r.host&&r.config.humans===1&&r.config.npcs===3&&r.config.rounds===30&&isOpening(r.config));
- if(games.some(t=>t.users.includes(data.actor)&&t.stage!=='complete'&&isOpening(t.config)))return '<h2>Your matches</h2>';
+ if(games.some(t=>t.stage!=='complete'&&isOpening(t.config)))return '';
  const cta=pending?button('open:'+pending.id,'Back to lobby','cta'):button('quick','Play on Crux →','cta');
  return '<section class="solo">'+pic(layout(4))+'<div><div class="tag">Quick start · Crux</div><h2>You versus three NPCs</h2><p>Collect six XKey fragments and four X fragments to decode X. Complete the three pieces of the Safe Retreat Code to win and protect your troops. Each newly found XKey duplicate fills one missing piece.</p><div class="sub">49 systems · 30 rounds · 10 troops in your capital + 20 in reserve</div></div><div>'+cta+'<small>Sponsored test stake and gas</small></div></section>';
 }
 function dashboard(){
  const invited=data.rooms.filter(x=>x.invitation>=0);
- const games=data.games.slice().sort((a,b)=>Number(a.stage==='complete')-Number(b.stage==='complete')||Number(b.users.includes(data.actor))-Number(a.users.includes(data.actor)));
- const groups=[['Invitations',invited],['My lobbies',data.rooms.filter(r=>r.member)],['Public lobbies',data.rooms.filter(r=>!r.member&&r.invitation<0)]];
+ const games=data.games.filter(t=>jury||t.users.includes(data.actor))
+  .sort((a,b)=>Number(a.stage==='complete')-Number(b.stage==='complete'));
+ const groups=[['My lobbies',data.rooms.filter(r=>r.member)],['Public lobbies',data.rooms.filter(r=>!r.member&&r.invitation<0&&r.openPublicSeats>0)]];
+ const matchList=games.length?'<div class="games">'+games.map(gameTile).join('')+'</div>':
+  '<p class="muted">'+(jury?'No matches to watch.':data.actor?'You have no matches yet.':'Connect MetaMask to see your matches.')+'</p>';
  return '<div class="spread"><div><div class="tag">ZAMA · '+data.free+' match slots available</div><h1>'+(jury?'Spectator':'Ranked matches')+'</h1></div>'+(jury?'':button('new','＋ New match','cta',Boolean(data.actor&&data.canHost===false)))+'</div>'+
- (data.preview&&!jury?'<p class="muted">Public preview. Watch matches or accept an invitation with MetaMask. Sponsored starts are available to the organizers.</p>':'')+
  (code&&!invited.length&&!jury?'<p class="muted">Connect the invited wallet. The invite may have been used or revoked.</p>':'')+
  (!jury&&invited.length?'<h2>Invitations</h2>'+invited.map(roomTile).join(''):'')+
- (jury?'':quickPlay(games))+'<div class="games">'+games.map(gameTile).join('')+'</div>'+
+ (jury?'':quickPlay(games)+'<h2>My matches</h2>')+matchList+
  (jury?'<p>During play, the spectator sees public state. Replay from any player view after settlement.</p>':
- groups.slice(1).map(([name,list])=>'<h2>'+name+'</h2>'+(list.length?list.map(roomTile).join(''):'<p class="muted">No open lobbies.</p>')).join('')+
- '<p class="muted">Lobby sign-in verifies your wallet. Authorize your game session separately after joining a match. The test sponsor covers the stakes and gas.</p><a href="/jury" target="_blank">Open spectator view ↗</a>')
+ groups.map(([name,list])=>'<h2>'+name+'</h2>'+(list.length?list.map(roomTile).join(''):'<p class="muted">No open lobbies.</p>')).join('')+
+ '<a href="/jury" target="_blank">Open spectator view ↗</a>')
 }
 function creator(){
  const m=layout(size),fee=prizeCost(size,rounds);
@@ -257,7 +262,7 @@ function render(){
 }
 async function refresh(force=false){
  const v=++version;
- const info=await request('list');
+ const info=await request('list',{scope:role});
  if(verifySession&&info.actor){
   let account;
   try{[account]=await wallet().request({method:'eth_accounts'})}catch{}
@@ -278,6 +283,7 @@ async function refresh(force=false){
 }
 function reset(){
  login='';sessionStorage.removeItem('ranked.lobby');mode='home';selected=null;
+ if(data?.actor){data={...data,actor:null,games:[],rooms:[]};render()}
 }
 function listen(){
  const w=window.ethereum?.providers?.find(x=>x.isMetaMask)||window.ethereum;

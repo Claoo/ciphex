@@ -1,6 +1,6 @@
 import * as e from './ethers.mjs';
 import {boardFor,roundAt,seedPlan,neutralLimit} from './openings.mjs';
-import {label,defence,colors,progress,validate} from './rules.mjs';
+import {label,defence,colors,progress,validate,turnHistory} from './rules.mjs';
 import {sessionData,orderHash,cancellation} from './auth.mjs';
 import {finalStandings,seatFinances} from './finance.mjs';
 const jury=location.pathname==='/jury',role=jury?'jury':'player';
@@ -194,7 +194,43 @@ function pendingMove(frame){
  return '<section class="info" aria-label="'+heading+'"><small>'+heading+'</small><h3>'+actions[order.kind]+route+amount+'</h3>'+
  '<p role="status">'+stage()+' · <span data-clock="'+order.started+'"></span></p>'+(links?'<p>'+links+'</p>':'')+'</section>';
 }
-function panel(f){
+function turnRecap(f){
+ if(g.complete||f.ended||!mine()||turn()!==g.seat||g.stage!=='input'||g.pause||busy)return '';
+ const {firstTurn,events,lost}=turnHistory(g.frames,g.seat);
+ if(firstTurn&&!events.length)return '';
+ const owner=i=>i===g.seat?'You':i===m.n?'Neutral':names[i]??'Unknown';
+ const defending=i=>i===g.seat?'you':i===m.n?'Neutral systems':owner(i);
+ const lines=events.map(({seat,kind,target,result,defender,changes})=>{
+  const system=m.labels[target],actor=owner(seat);
+  const capture=kind===1&&changes.find(change=>change.system===target&&change.to===seat);
+  let action='';
+  if(kind===1){
+   action=actor+' attacked '+defending(defender)+' at '+system+' · '+(capture?'Captured':result&1?'Repelled':'Order rejected');
+   if(capture&&capture.from===g.seat)action+=' · You lost '+system;
+  }else if(kind===2||kind===3){
+   action=actor+' · '+actions[kind]+' at '+system+(result&1?'':' · Order rejected');
+  }else if(kind===4){
+   action=actor+' · Withdrawal';
+  }
+  const groups=new Map();
+  for(const change of changes){
+   if(change===capture)continue;
+   const message=change.from===g.seat?'You lost · '+owner(change.to):
+    change.to===m.n?owner(change.from)+' → Neutral':owner(change.from)+' → '+owner(change.to);
+   if(!groups.has(message))groups.set(message,[]);
+   groups.get(message).push(m.labels[change.system]);
+  }
+  const details=[...groups].map(([message,systems])=>'<small>'+message+' · '+systems.join(', ')+'</small>').join('');
+  return '<li>'+(action?'<span>'+action+'</span>':'')+details+'</li>';
+ }).join('');
+ return '<section class="turn-history" aria-labelledby="turn-history-title">'+
+ '<h2 id="turn-history-title">'+(firstTurn?'Before your first move':'Since your last move')+'</h2>'+
+ (lost.length?'<div class="turn-history-lost"><strong>Systems you lost · '+lost.length+'</strong><ul>'+
+ lost.map(({system,to})=>'<li>'+m.labels[system]+' · '+owner(to)+'</li>').join('')+'</ul></div>':
+ '<p class="turn-history-summary">No systems lost.</p>')+
+ (events.length?'<ol class="turn-history-events">'+lines+'</ol>':'<p class="turn-history-summary">No moves to report.</p>')+'</section>';
+}
+function panel(f,showRecap){
  const v=view(),[u,k,t]=progress(v?.types),who=turn(),playing=acting(),waiting=g.stage==='input'&&!busy&&!g.pause;
  let next=who;for(let i=1;i<=m.n;i++){next=(who+i)%m.n;if(f.alive&(1<<next))break;}
  const mask=g.complete&&as===m.n?v?.fragments?.[sel]:v?.found?.[sel];
@@ -205,7 +241,7 @@ function panel(f){
  const help=pair.length?'<p class="hint">Choose <b>'+pair.map(i=>m.labels[i]).join(' or ')+'</b>. '+(m.independent?'Either system can be captured with 7 troops.':'One of the two systems can be captured with 9 troops. Its identity is hidden.')+'</p>':'<p>Select a hex on the map.</p>';
  let state=ended()?(f.winner===m.n?'Match ended':names[f.winner]+' wins'):!waiting?stage():playing?'Your turn, '+names[g.seat]:names[who]+' to move';
  const last=f.move;
- const event=last?'<p class="result">'+names[last.seat]+' · '+actions[last.kind]+(last.sources?.length&&last.kind!==3?' · '+last.sources.map(i=>m.labels[i]).join(' + ')+' →':'')+(last.kind>0&&last.kind<4?' · '+m.labels[last.target]+' · '+(last.result&2?'captured':!(last.result&1)?'invalid':last.kind===1?'repelled':'confirmed'):'')+' · '+duration(last.ms)+(last.reason?'<br>'+last.reason:'')+'</p>':'';
+ const event=last&&!showRecap?'<p class="result">'+names[last.seat]+' · '+actions[last.kind]+(last.sources?.length&&last.kind!==3?' · '+last.sources.map(i=>m.labels[i]).join(' + ')+' →':'')+(last.kind>0&&last.kind<4?' · '+m.labels[last.target]+' · '+(last.result&2?'captured':!(last.result&1)?'invalid':last.kind===1?'repelled':'confirmed'):'')+' · '+duration(last.ms)+(last.reason?'<br>'+last.reason:'')+'</p>':'';
  const recoverable=seatFinances(g.economy,v,Boolean(f.alive&(1<<(g.complete?as:g.seat)))).withdrawable;
  const puzzleHint=u<3&&(m.retreatRequired&&k===6&&t===4)
   ?'X is ready to decode. Complete your Safe Retreat Code to win.'
@@ -324,10 +360,11 @@ function gameScreen(){
  const extra=deploying?sharedDeployments:0;
  const setupTotal=4+batches+extra;
  if(!f)return nav()+'<section class="card"><div class="mini">'+mapSvg(true)+'</div><div><div class="tag">'+m.name+' · '+m.cells.length+' systems</div><h2>'+stage()+'</h2><progress max="'+setupTotal+'" value="'+g.receipts.length+'"></progress><p>'+g.receipts.length+' / '+setupTotal+' confirmed transactions · <span data-clock="'+g.since+'"></span></p><p>'+(mine()?'Your session is active. Waiting for the map to open.':g.pause||'The server is preparing the map. You can return at any time.')+'</p>'+(!mine()&&!jury&&g.config.humans&&g.accounts.length===m.n?login():'')+'</div></section>'+ledger();
- const moves=g.frames.filter(x=>x.move),last=moves.at(-1)?.move;
+ const moves=g.frames.filter(x=>x.move),last=moves.at(-1)?.move,recap=turnRecap(f);
  return '<div class="hud">'+btn(jury?'← Jury':'← Home','home')+'<div><b>'+m.name+'</b><small>Round '+roundAt(f.slot,first(),m.n,g.config.rounds)+' / '+g.config.rounds+'</small></div>'+(view()&&as!==m.n?bars():'<span class="badge">'+(g.complete?'REPLAY':'PUBLIC · SEPOLIA')+'</span>')+'<strong class="status">'+(g.stage==='input'?(acting()?'Your turn':names[turn()]+' to move'):stage())+'</strong></div>'+
  financesBanner(f)+
  '<div class="turns" style="--count:'+m.n+'">'+names.map((n,i)=>'<div class="'+(i===turn()&&!ended()?'current':'')+'" style="--c:'+colors[i]+'"><b>P'+(i+1)+' · '+n+'</b><small>'+(!(f.alive&(1<<i))?'Eliminated':ended()?'Final':i===turn()?'To move':rank(i)<rank(turn())?'✓ Moved':i<g.config.humans?'Player':'NPC')+'</small></div>').join('')+'</div>'+
+ recap+
  (g.complete?'<section class="row">'+btn('Results','results')+btn('←','back','',f.step===0)+'<b>'+f.step+' / '+(g.frames.length-1)+'</b>'+btn('→','next','',f.step===g.frames.length-1)+'<select id="pov" aria-label="Replay perspective">'+['Public',...names,'Observer'].map((a,i)=>'<option value="'+(i-1)+'" '+(i-1===as?'selected':'')+'>'+a+'</option>').join('')+'</select></section>':'')+
  '<div class="grid"><section class="sky"><div class="toolbar"><small>'+m.cells.length+' systems · ★ Capital</small>'+zoomControls()+
  (focused?btn('← Galaxy map','map-overview'):'')+'</div>'+
@@ -338,7 +375,7 @@ function gameScreen(){
  (zoomLevel?' tabindex="0" role="region" aria-label="Zoomed map. Scroll or drag to move."':'')+'>'+
  (zoomLevel?'<div class="map-pan">'+mapSvg()+'</div>':mapSvg())+'</div>'+
  '<small>Owner – coordinates – Defence &nbsp; · &nbsp; 0 neutral &nbsp; · &nbsp; T troops</small>'+
- '</section>'+panel(f)+'</div>'+
+ '</section>'+panel(f,Boolean(recap))+'</div>'+
  '<div class="foot">Zama · KMS pending '+(g.stage==='kms'?1:0)+' &nbsp; Last move '+(last?duration(last.ms):'—')+' &nbsp; Average '+(last?duration(moves.reduce((a,x)=>a+x.move.ms,0)/moves.length):'—')+' &nbsp; Total <span '+(g.complete?'':'data-clock="'+g.since+'"')+'>'+duration((g.complete?g.changed:Date.now())-g.since)+'</span></div>'+ledger();
 }
 function fundingScreen(){

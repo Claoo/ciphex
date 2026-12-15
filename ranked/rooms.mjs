@@ -43,7 +43,8 @@ export function present(room,address,code){
   return {seat,canMove:own>=0&&own!==seat&&available,joinSeat:
    s?.eligible?(invitation>=0&&seat!==invitation&&available?eligible:seat):available?eligible:-1};
  });
- return {id,config,revision,created,host,invitation,member,ready:seats.every(s=>s.address),seats:humanSeats,positions};
+ const openPublicSeats=config.visibility==='public'?humanSeats.filter(s=>s.eligible&&!s.reserved).length:0;
+ return {id,config,revision,created,host,invitation,member,openPublicSeats,ready:seats.every(s=>s.address),seats:humanSeats,positions};
 }
 function chooseCapital(room,seat,position){
  const order=capitalOrder(room.config).slice(),other=order.indexOf(position);

@@ -63,9 +63,76 @@ function opportunity(info,view){
  return (missing?(possible===missing?1:0.5):0)+(needU?(needU===u?0.24:0.12):0);
 }
 
-export function tactical(m,owners,seat,view,memory={},remaining=Infinity){
+function capitalGuard(m,owners,seat,balances,reserve,memory,remaining){
+ const home=m.homes[seat],floor=new Map(),posts=[];
+ const pressure=(target,estimate)=>{
+  const strength=new Array(m.n).fill(0);
+  for(const src of m.links[target]){
+   const enemy=owners[src];
+   if(src<0||enemy===seat||enemy===m.n)continue;
+   strength[enemy]+=Math.max(estimate,(memory[src]??0)-1);
+  }
+  return Math.max(...strength);
+ };
+ // Enemy ship counts stay encrypted. Use a public-route estimate and any lower
+ // bound inferred by this seat from its own failed attacks.
+ const direct=pressure(home,7);
+ if(remaining>1){
+  for(const gateway of m.links[home]){
+   if(gateway<0||owners[gateway]!==seat)continue;
+   const approach=pressure(gateway,6);
+   const minimum=approach-defence(m,owners,gateway);
+   // Intervene before a breakthrough when the public routes indicate
+   // concentrated pressure and this post can still hold with one order.
+   if(approach>=10&&minimum<=10)posts.push({
+    target:gateway,minimum,desired:Math.min(10,minimum+1),priority:minimum-balances[gateway],
+   });
+  }
+ }
+ if(direct){
+  const minimum=direct-defence(m,owners,home);
+  floor.set(home,4);
+  // Save the reserve when even a full garrison falls below the estimated attack.
+  if(minimum<=10)posts.unshift({
+   target:home,minimum,desired:Math.min(10,Math.max(4,minimum+3)),priority:Infinity,
+  });
+ }
+ posts.sort((a,b)=>b.priority-a.priority);
+ const protectedPosts=new Map(posts.map(({target,minimum})=>[target,minimum]));
+ let order;
+ for(const {target,desired,minimum} of posts){
+  const needed=desired-balances[target];
+  if(needed<=0)continue;
+  const supply=[];
+  let left=needed;
+  for(const src of m.links[target]){
+   if(src<0||owners[src]!==seat)continue;
+   const keep=Math.max(floor.get(src)??1,protectedPosts.get(src)??1);
+   const spare=Math.min(left,balances[src]-keep);
+   if(spare>0){supply.push([src,spare]);left-=spare}
+   if(!left)break;
+  }
+  const why=target===home?' the capital against an adjacent threat.':
+   ' '+m.labels[target]+' to protect the approach to the capital.';
+  const transfer=needed-left,fromReserve=Math.min(reserve,needed),gain=Math.max(transfer,fromReserve);
+  if(!gain||balances[target]+gain<minimum)continue;
+  order=transfer>=fromReserve
+   ?{kind:2,target,parts:supply,reason:'Transfers troops to'+why}
+   :{kind:3,target,parts:[[255,fromReserve]],reason:'Reinforces'+why};
+  break;
+ }
+ return {floor,order};
+}
+
+export function tactical(m,owners,seat,view,memory={},remaining=Infinity,{defendCapital=true}={}){
  const {balances,reserve}=view,plan=catalogue(m),front=new Set();
  const result=(kind,target,parts,reason)=>({order:validate(m,owners,seat,view,{kind,target,parts}),reason});
+ const guard=defendCapital?capitalGuard(m,owners,seat,balances,reserve,memory,remaining):null;
+ if(guard?.order){
+  const {kind,target,parts,reason}=guard.order;
+  return {...result(kind,target,parts,reason),defensive:true};
+ }
+ const available=i=>Math.max(0,balances[i]-(guard?.floor.get(i)??1));
  for(const src in balances){
   for(const j of m.links[src])if(j>=0&&owners[j]!==seat)front.add(j);
  }
@@ -78,7 +145,7 @@ export function tactical(m,owners,seat,view,memory={},remaining=Infinity){
   const fresh=m.independent&&neutral&&donations>=0;
   const floor=fresh?Math.max(memory[target]??0,donations):memory[target]??1;
   const donors=m.links[target].filter(i=>i>=0&&owners[i]===seat);
-  const parts=donors.filter(i=>balances[i]>1).map(i=>[i,balances[i]-1]);
+  const parts=donors.filter(i=>available(i)>0).map(i=>[i,available(i)]);
   const amount=parts.reduce((s,p)=>s+p[1],0);
   const priority=worth(target)+(capital?1.5:0);
   const margin=amount-d;
@@ -103,11 +170,11 @@ export function tactical(m,owners,seat,view,memory={},remaining=Infinity){
   for(const dest of donors){
    const room=10-balances[dest];if(room<=0)continue;
    // Move idle troops first. Moving between two donors for the same target adds no strength.
-   const idle=m.links[dest].filter(j=>j>=0&&owners[j]===seat&&balances[j]>1&&!donors.includes(j));
+   const idle=m.links[dest].filter(j=>j>=0&&owners[j]===seat&&available(j)>0&&!donors.includes(j));
    idle.sort((a,b)=>balances[b]-balances[a]);
    const supply=[];let left=room;
    for(const j of idle){
-    const offered=Math.min(left,balances[j]-1);
+    const offered=Math.min(left,available(j));
     supply.push([j,offered]);left-=offered;if(!left)break;
    }
    const transfer=room-left,reinforce=Math.min(room,reserve);
