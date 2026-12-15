@@ -1,0 +1,9 @@
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${CIPHEX_KEEPER_FILE:?Set CIPHEX_KEEPER_FILE to a dedicated Sepolia key file}
+        target: /run/secrets/keeper
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,20 @@
+{
+  "name": "hexorion-sepolia-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs",
+    "check": "node dist/cli.js check"
+  },
+  "dependencies": {
+    "@zama-fhe/sdk": "3.9.2",
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.7.5",
+    "typescript": "5.9.3"
+  }
+}

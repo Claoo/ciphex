@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+var/
+artifacts/
+cache/
+dist/
+node_modules/
+*.key
+*.pem
+*.log
