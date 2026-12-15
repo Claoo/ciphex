@@ -1,18 +1,22 @@
 import * as e from './ethers.mjs';
 import {maps} from './maps.mjs';
-import {economyFor,prizeCost,openingReserve,isOpening} from './openings.mjs';
+import {boardFor,economyFor,fundingFor,prizeCost,openingReserve,isOpening,playerFunded} from './openings.mjs';
 import {layout,colors} from './rules.mjs';
+import {backingUnitsPerCreditUnit,creditAmount,creditUnits,creditWallet,visibleBacking} from './credits.mjs';
 const jury=location.pathname==='/jury',role=jury?'jury':'player',root=document.getElementById('root');
 document.title='cipheX · '+(jury?'Jury':'Ranked');
 for(const [rel,href] of [['stylesheet','/directory.css'],['manifest','/'+role+'.webmanifest']]){
  const link=document.createElement('link');link.rel=rel;link.href=href;document.head.append(link)
 }
 navigator.serviceWorker?.register('/sw.js').catch(()=>{});
-let code=jury?null:new URLSearchParams(location.hash.slice(1)).get('invite');
+const initialRoute=new URLSearchParams(location.hash.slice(1));
+const creditReturn=jury?null:initialRoute.get('credits');
+let code=jury?null:initialRoute.get('invite');
 const short=a=>a?a.slice(0,6)+'…'+a.slice(-4):'';
 const cash=v=>v.toLocaleString('en-US');
-let login=jury?'':sessionStorage.getItem('ranked.lobby'),data,selected,mode='home',active=false,timer;
-let size=4,humans=1,rounds=30,visibility='private',mm;
+let login=jury?'':sessionStorage.getItem('ranked.lobby'),data,selected,mode=creditReturn==null?'home':'credits',active=false,timer;
+let size=4,humans=1,rounds=30,visibility='private',funding='sponsor',mm;
+let requestedCredits=initialRoute.get('amount')??'32.5',creditAccount='',creditNotice='',creditBacking=null;
 const $=id=>document.getElementById(id);
 function msg(s){
  const toast=$('toast');toast.classList.toggle('ok',/^(Link copied|Invitation|Review the match|Confirm access)/.test(s));toast.textContent=s;toast.hidden=!s;clearTimeout(timer);
@@ -21,15 +25,16 @@ function msg(s){
 $('toast').onclick=()=>msg('');
 const button=(key,title,c='',off=false)=>'<button data-op="'+key+'" class="'+c+'" '+(off?'disabled':'')+'>'+title+'</button>';
 const playerMix=(humans,npcs)=>humans+' human '+(humans===1?'player':'players')+' · '+npcs+' '+(npcs===1?'NPC':'NPCs');
-const abbrev=(c)=>playerMix(c.humans,c.npcs)+' · '+c.rounds+' rounds';
+const abbrev=(c)=>playerMix(c.humans,c.npcs)+' · '+c.rounds+' rounds · '+(playerFunded(c)?'Player-funded':'Sponsored');
 const badge=x=>'<span class="badge">'+x+'</span>';
 const link=(id,text,c='')=>'<a class="open '+c+'" href="/'+role+'?match='+encodeURIComponent(id)+'">'+text+' ↗</a>';
-const pic=m=>{
+const pic=(m,positions)=>{
  const p=m.cells.map(([q,r])=>[Math.sqrt(3)*(q+r/2),1.5*r]);
  const x=p.map(([x])=>x),y=p.map(([,y])=>y),a=Math.min(...x),b=Math.min(...y);
- return '<svg class="preview" aria-label="'+m.name+'" viewBox="'+[a-1.1,b-1.1,Math.max(...x)-a+2.2,Math.max(...y)-b+2.2].join(' ')+'">'+p.map(([x,y],i)=>{
-  const k=m.homes.indexOf(i),c=colors[k]||'#5e86a7';
-  return '<g transform="translate('+x+' '+y+')"><polygon points="0,-.93 .81,-.465 .81,.465 0,.93 -.81,.465 -.81,-.465" stroke="'+c+'" stroke-width=".045" fill="'+c+'" fill-opacity="'+(k<0?.13:.5)+'"/>'+(k<0?'':'<text text-anchor="middle" fill="#fff" y=".23" font-size=".65">P'+(k+1)+'</text>')+'</g>'
+ return '<svg class="preview" aria-label="'+m.name+(positions?' starting capitals':'')+'" viewBox="'+[a-1.1,b-1.1,Math.max(...x)-a+2.2,Math.max(...y)-b+2.2].join(' ')+'">'+p.map(([x,y],i)=>{
+  const k=m.homes.indexOf(i),option=positions?.[k],c=colors[option?.seat??k]||'#5e86a7';
+  const control=option?.key?' class="capital-option" role="button" tabindex="0" data-op="'+option.key+'" aria-label="'+option.action+'"':'';
+  return '<g'+control+' transform="translate('+x+' '+y+')"><polygon points="0,-.93 .81,-.465 .81,.465 0,.93 -.81,.465 -.81,-.465" stroke="'+(option?.mine?'#ffe174':c)+'" stroke-width="'+(option?.mine ? .14 : .045)+'" fill="'+c+'" fill-opacity="'+(k<0?.13:.5)+'"/>'+(k<0?'':'<text text-anchor="middle" fill="#fff" y=".23" font-size=".65">'+(option?m.labels[i]:'P'+(k+1))+'</text>')+'</g>'
  }).join('')+'</svg>'
 };
 async function request(op,other={}){
@@ -51,17 +56,124 @@ async function identify(){
 }
 function header(){
  return '<header><div class="brand"><svg viewBox="0 0 42 46" width="32" fill="none" stroke="#77f1d4" stroke-width="2.7"><path d="M21 2 39 13v20L21 44 3 33V13Z M12 14v18m18-18v18M12 23h18"/></svg>cipheX</div>'+badge(jury?'JURY':'RANKED')+'<span class="network">● Sepolia</span>'+
+ (!jury&&mode!=='credits'&&data.credits?button('credits','Game Credits'):'')+
  (mode!=='home'?button('home','← Home'):'')+(jury?'<a href="/player">Player ↗</a>':data.actor?button('logout',short(data.actor)+' · Sign out'):button('connect','Connect MetaMask'))+'</header>';
+}
+const pendingKey=address=>'ciphex.creditPurchase.'+address.toLowerCase();
+const shieldKey=address=>'ciphex.confirmedShield.'+address.toLowerCase();
+function pendingCredit(){
+ if(!creditAccount)return null;
+ try{return JSON.parse(sessionStorage.getItem(pendingKey(creditAccount)))}catch{return null}
+}
+function confirmedShield(){
+ if(!creditAccount)return null;
+ try{
+  const receipt=JSON.parse(localStorage.getItem(shieldKey(creditAccount)));
+  if(e.isHexString(receipt?.hash,32)&&receipt.wrapper===data.credits.wrapper&&/^[1-9]\d{0,19}$/.test(receipt.units))return receipt;
+ }catch{}
+ return null;
+}
+function creditsPanel(){
+ const back=creditReturn?link(creditReturn,'Return to match'):'';
+ if(!data.credits)return '<section class="solo"><div><h1>Game Credits</h1><p>This server has no Sepolia credit wrapper configured.</p>'+back+'</div></section>';
+ const tx=pendingCredit(),shield=confirmedShield();
+ return '<div class="spread"><h1>Game Credits</h1>'+back+'</div>'+
+  '<section class="create credits"><section><div class="tag">SEPOLIA · TEST TOKENS</div><h2>Shield ZAMAMock</h2>'+
+  '<p>Claim test ZAMAMock if you need it, then use <b>Shield and get credits</b> to convert it to cZAMAMock at 1:1.</p>'+
+  '<label for="credit-amount">Credits to get</label><input id="credit-amount" type="text" inputmode="decimal" maxlength="21" autocomplete="off">'+
+  '<p id="credit-quote"></p><div class="options">'+
+  (tx?button('check-credits','Check transaction','cta'):button('shield-credits','Shield and get credits','cta')+
+   (data.credits.faucet?button('claim-credits','Claim test ZAMAMock'):'') )+
+  '</div><p id="credit-notice" role="status"></p></section>'+
+  '<section><h2>Your credits</h2>'+
+  (creditAccount?'<p>Wallet '+short(e.getAddress(creditAccount))+'</p>':'<p>Connect MetaMask to view your test token balance.</p>')+
+  (creditBacking!=null?'<p><b>'+e.formatEther(creditBacking)+' ZAMAMock</b> available to shield.</p>':'')+
+  (shield?'<p>Last Shield confirmed in this browser: <b>'+creditAmount(BigInt(shield.units))+' cZAMAMock</b>.</p>':'')+
+  '<p>Use cZAMAMock to pay entry in Player-funded matches.</p>'+
+  '<p>MetaMask may ask for an approval and a Shield transaction. SepETH pays the transaction gas.</p>'+
+  (e.isHexString(tx?.hash,32)?'<a rel="noreferrer" target="_blank" href="https://sepolia.etherscan.io/tx/'+tx.hash+'">Pending transaction on Sepolia ↗</a>':
+   shield?'<a rel="noreferrer" target="_blank" href="https://sepolia.etherscan.io/tx/'+shield.hash+'">Confirmed Shield on Sepolia ↗</a>':'')+
+  '</section></section>';
+}
+function syncCreditQuote(){
+ const quote=$('credit-quote');
+ try{
+  const amount=creditAmount(creditUnits(requestedCredits));
+  quote.textContent=amount+' ZAMAMock → '+amount+' cZAMAMock';
+  for(const button of root.querySelectorAll('[data-op="shield-credits"],[data-op="claim-credits"]'))button.disabled=false;
+ }catch(err){
+  quote.textContent=err.message;
+  for(const button of root.querySelectorAll('[data-op="shield-credits"],[data-op="claim-credits"]'))button.disabled=true;
+ }
+}
+function creditStatus(text){
+ creditNotice=text;
+ if($('credit-notice'))$('credit-notice').textContent=text;
+}
+async function updateCreditAccount(){
+ creditBacking=null;
+ try{
+  const [account]=await wallet().request({method:'eth_accounts'});
+  creditAccount=account?e.getAddress(account):'';
+  if(!creditAccount||!data?.credits)return;
+  const backing=await visibleBacking(e,wallet(),data.credits,creditAccount);
+  if(account.toLowerCase()===creditAccount.toLowerCase())creditBacking=backing;
+ }catch{}
+}
+async function creditAction(op){
+ if(jury||!data.credits)return;
+ creditStatus('Connecting to MetaMask… If the prompt takes a moment, open the MetaMask extension to check for it.');
+ const checkout=await creditWallet(e,wallet(),data.credits);
+ creditAccount=checkout.address;
+ const prior=pendingCredit();
+ const complete=(tx,result)=>{
+  if(result==null){creditStatus('Awaiting confirmation on Sepolia.');return false}
+  sessionStorage.removeItem(pendingKey(tx.address));
+  if(!result)throw Error('The transfer was not confirmed as requested. Check the transaction in MetaMask.');
+  const amount=creditAmount(BigInt(tx.units));
+  if(tx.action==='shield'){
+   try{localStorage.setItem(shieldKey(tx.address),JSON.stringify(tx))}catch{}
+  }
+  creditStatus(tx.action==='claim'?'Received '+amount+' ZAMAMock. Shield it when ready.':
+   tx.action==='approve'?'Approval confirmed. Choose Shield to continue.':'Added '+amount+' cZAMAMock to your wallet.');
+  return true;
+ };
+ if(prior){
+  complete(prior,await checkout.check(prior));await updateCreditAccount();render();return;
+ }
+ if(op==='check-credits'){render();return}
+ const units=creditUnits(requestedCredits),value=units*backingUnitsPerCreditUnit;
+ async function send(action,message){
+  creditStatus(message+' The request may take a moment to appear in MetaMask.');
+  let tx;
+  const result=await checkout.send(action,units,pending=>{
+   tx=pending;
+   sessionStorage.setItem(pendingKey(pending.address),JSON.stringify(pending));
+   creditStatus('Confirming on Sepolia…');
+  });
+  return complete(tx,result);
+ }
+ if(op==='claim-credits'){
+  if(!data.credits.faucet)throw Error('Test token claiming is available for the Zama mock pair.');
+  if(units>1_000_000_000_000n)throw Error('Claim up to 1,000,000 test tokens per transaction.');
+  await send('claim','Confirm your test ZAMAMock claim in MetaMask.');
+ }else{
+  if(await checkout.balance()<value)throw Error('Your ZAMAMock balance is too low. Claim or add test backing first.');
+  if(await checkout.allowance()!==value&&!await send('approve','Approve this exact ZAMAMock amount in MetaMask.')){render();return}
+  await send('shield','Confirm Shield in MetaMask.');
+ }
+ await updateCreditAccount();
+ render();
 }
 function roomTile(r){
  const c=r.config,m=layout(c.humans+c.npcs);
  return '<div class="tile">'+pic(m)+'<div><div class="tag">'+(r.invitation>=0?'Invitation':r.host?'Organizer':r.member?'Joined':'Public')+'</div><h3>'+m.name+' · '+r.id.slice(-5)+'</h3><small>'+abbrev(c)+'</small><p>'+r.seats.filter(s=>s.address).length+' / '+c.humans+' seats accepted</p></div>'+button('open:'+r.id,'Lobby →')+'</div>'
 }
 function gameTile(t){
- const c=t.config,m=layout(c.humans+c.npcs),me=t.users.indexOf(data.actor),done=t.stage==='complete';
+ const c=t.config,m=boardFor(c),me=t.users.indexOf(data.actor),done=t.stage==='complete';
  const finalizing=!done&&t.winner!==undefined;
  const status=finalizing?(t.names[t.winner]?t.names[t.winner]+' wins · Finalizing':'No winner · Finalizing'):
-  t.pause||(done?'Replay available':t.stage==='input'?(me===t.turn?'Your turn':t.names[t.turn]+' to move'):t.turn===null?'Preparing the match':'Processing move');
+  t.pause||(done?'Replay available':t.stage==='deposits'?'Waiting for deposits':t.stage==='input'?(me===t.turn?'Your turn':t.names[t.turn]+' to move'):t.turn===null?'Preparing the match':'Processing move');
  return '<section class="liveTile">'+pic(m)+'<div><div class="tag">'+status+'</div><h2>'+m.name+' <small>#'+t.id.slice(-5)+'</small></h2><small>'+abbrev(c)+'</small><p>'+t.users.map((a,i)=>t.names[i]).join(' · ')+'</p><div class="sub">'+(t.round?'Round '+t.round+ ' of '+c.rounds+' · ':'')+cash(economyFor(c).stake)+' cZAMAMock</div></div>'+
  link(t.id,done||finalizing?'View results':jury||!c.humans||data.actor&&me<0?'Watch':'Continue match','cta')+'</section>'
 }
@@ -91,44 +203,57 @@ function creator(){
  return '<div class="spread"><h1>New match</h1>'+badge('RANKED')+'</div><div class="atlas">'+maps.map(a=>button('map:'+a.n,pic(a)+'<b>'+a.name+'</b><small>'+a.n+' seats</small>',size===a.n?'chosen':'')).join('')+'</div>'+
  '<div class="create"><section><div class="tag">Match setup</div><h2>'+playerMix(humans,size-humans)+'</h2>'+
  opts('humans',Array.from({length:size+1},(_,i)=>[i,String(i)]),humans)+
- '<p>'+(humans?'Take the first seat and invite the other players.':'Set up an NPC-only match and watch as a spectator.')+'</p><h3>Rounds</h3>'+opts('rounds',[5,15,30,50].map(x=>[x,String(x)]),rounds)+
+ '<p>'+(humans?'Choose your starting capital in the lobby and invite the other players.':'Set up an NPC-only match and watch as a spectator.')+'</p><h3>Rounds</h3>'+opts('rounds',[5,15,30,50].map(x=>[x,String(x)]),rounds)+
  (rounds===5?'<p class="red">For a full game, choose 30 rounds to give players time to uncover the secret.</p>':'')+
  (humans>1?'<h3>Access</h3>'+opts('visibility',[['private','Invite only'],['public','Public']],visibility):'')+
+ (humans?'<h3>Funding</h3>'+opts('funding',[['sponsor','Sponsored'],['players','Player-funded']],funding):'')+
  '</section><section><div class="tag">'+m.cells.length+' systems · '+size+' seats</div><h2>'+m.name+'</h2><p>Capital 10 · Reserve '+openingReserve(rounds)+' · Neutrals start with 0–2 troops</p><p>A repelled attack adds one troop to the target. Systems that revert to neutral on elimination keep their troops.</p>'+
  '<h2>'+cash(fee.prizePool)+' <small>cZAMAMock prize pool</small></h2>'+
  '<p>Per sponsored seat · '+cash(fee.territory)+' troops and reserve · '+cash(fee.prize)+' prize contribution · '+cash(fee.fee)+' game fee.</p>'+
- '<p>The sponsor covers '+cash(fee.stake)+' cZAMAMock and gas. Connect MetaMask to register your payout address on Sepolia.</p>'+
+ '<p>'+(humans&&funding==='players'?'Each human deposits '+cash(fee.entry)+' cZAMAMock on Sepolia. The sponsor covers NPCs, neutral systems and move gas.':
+ 'The sponsor covers '+cash(fee.stake)+' cZAMAMock and gas.')+' Connect MetaMask to register your payout address on Sepolia.</p>'+
  button('create',data.actor?'Create lobby':'Connect and create lobby','cta')+'</section></div>'
 }
 
 function roomPanel(r){
  const c=r.config,m=layout(c.humans+c.npcs),economy=economyFor(c),stake=economy.stake,missing=r.seats.filter(s=>!s.address).length;
- const enough=data.free>0&&BigInt(data.share)>0n&&stake+data.held<=data.treasury;
- const seats=Array.from({length:m.n},(_,i)=>{
+ const {perPlayer,sponsored}=fundingFor(c);
+ const enough=data.free>0&&BigInt(data.share)>0n&&sponsored+data.held<=data.treasury;
+ const positions=r.positions.map(({seat,canMove,joinSeat},position)=>{
+  const label=m.labels[m.homes[position]],mine=r.seats[seat]?.mine;
+  const key=canMove?'position:'+position:joinSeat>=0?'join:'+position:'';
+  return {seat,label,mine,key,action:(canMove?'Move to ':'Join at ')+label};
+ });
+ const seats=positions.map(({seat:i,label,key,action:choice})=>{
   const s=r.seats[i];
-  let title='NPC',action='';
+  let title='NPC',action=key?button(key,choice):'';
   if(s){
    title=s.address?(s.mine?'You · ':'')+short(s.address):s.reserved?'Reserved '+short(s.invite):'Open seat';
-   if(r.host&&!s.address)action='<div class="invite">'+button('copy:'+i,'Copy invitation')+
-      '<input aria-label="Address for P'+(i+1)+'" id="addr'+i+'" autocomplete="off" placeholder="0x… optional" value="'+(s.invite||'')+'">'+
+   if(r.host&&!s.address)action+='<div class="invite">'+button('copy:'+i,'Copy invitation')+
+      '<input aria-label="Address for '+label+'" id="addr'+i+'" autocomplete="off" placeholder="0x… optional" value="'+(s.invite||'')+'">'+
       button('reserve:'+i,'Reserve')+button('clear:'+i,'Generate new link')+'</div>';
-   else if(s.eligible)action=button('join:'+i,data.actor?'Accept seat':'Connect and join','cta');
    else if(s.mine&&!r.host)action=button('leave:'+i,'Leave lobby');
   }
-  return '<div class="seat"><b style="color:'+colors[i]+'">P'+(i+1)+' · '+title+'</b>'+action+'</div>'
+  return '<div class="seat"><b style="color:'+colors[i]+'">'+label+' · '+title+'</b>'+action+'</div>'
  }).join('');
  const status=missing?'Waiting for '+missing+' more '+(missing===1?'player.':'players.'):!enough?'The sponsor has no match slots available.':r.host?'Ready to start on Sepolia.':'Waiting for the organizer to start.';
  return '<div class="tag">Lobby · '+(c.visibility==='private'?'Private':'Public')+' · '+r.id.slice(-5)+'</div><h1>'+m.name+'</h1><div class="create lobby"><section><h2>'+abbrev(c)+'</h2>'+seats+
  (r.host&&missing?'<small>Share each link with one player. Reserve the seat by wallet address to restrict who can use the link. Generating a new link clears the reservation and revokes the old invite.</small>':'')+
- '</section><section>'+pic(m)+'<h2>'+status+'</h2><p>'+cash(stake)+' cZAMAMock · total sponsored stake</p>'+
- (economy.prizePool?'<p><b>'+cash(economy.prizePool)+' cZAMAMock prize pool.</b> Paid in full to a human winner. If an NPC wins or the match ends without a winner, the prize contribution returns to the sponsor. Safe Retreat Code payouts go to the registered MetaMask wallets.</p>':'')+
+ '</section><section><h2>Starting capitals</h2>'+pic(m,positions)+(positions.some(p=>p.key)?'<p>Select an available capital on the map or in the list. The yellow outline marks your current capital.</p>':'')+'<h2>'+status+'</h2><p>'+cash(stake)+' cZAMAMock · total match backing</p>'+
+ (perPlayer?'<p>'+cash(perPlayer)+' cZAMAMock from each human wallet. The lobby opens deposits after arena creation.</p>':'')+
+ (economy.prizePool?'<p><b>'+cash(economy.prizePool)+' cZAMAMock prize pool.</b> Paid in full to a human winner. If an NPC wins or the match ends without a winner, '+(perPlayer?'each human gets back their own prize contribution.':'the prize contribution returns to the sponsor.')+' Safe Retreat Code payouts go to the registered MetaMask wallets.</p>':'')+
  (r.host?'<p>Starting authorizes up to 0.00099 SepETH from the sponsor. The match will appear in the jury view.</p>'+(isOpening(c)&&!data.ready?'<p class="green">The first match also deploys the shared contracts required for this version within the same budget. You can follow each confirmation.</p>':'')+'<div class="options">'+button('start','Sign match start','cta',!r.ready||!enough)+button('cancel','Cancel lobby','red')+'</div>':'')+'</section></div>';
 }
 let previous='',version=0,verifySession=!!login;
 function render(){
  const room=data.rooms.find(r=>r.id===selected);
  if(mode==='room'&&!room){selected=null;mode='home'}
- root.innerHTML=header()+(mode==='new'?creator():mode==='room'?roomPanel(room):dashboard());
+ root.innerHTML=header()+(mode==='new'?creator():mode==='room'?roomPanel(room):mode==='credits'?creditsPanel():dashboard());
+ if($('credit-amount')){
+  $('credit-amount').value=requestedCredits;
+  syncCreditQuote();
+  creditStatus(creditNotice);
+ }
 }
 async function refresh(force=false){
  const v=++version;
@@ -146,7 +271,10 @@ async function refresh(force=false){
  const signature=JSON.stringify(info);
  if(!force&&signature===previous)return;
  if(login&&!info.actor){login='';sessionStorage.removeItem('ranked.lobby')}
- data=info;previous=signature;render();
+ const initial=!data;
+ data=info;previous=signature;
+ if(mode==='credits'&&(initial||force))await updateCreditAccount();
+ render();
 }
 function reset(){
  login='';sessionStorage.removeItem('ranked.lobby');mode='home';selected=null;
@@ -154,6 +282,10 @@ function reset(){
 function listen(){
  const w=window.ethereum?.providers?.find(x=>x.isMetaMask)||window.ethereum;
  w?.on?.('accountsChanged',accounts=>{
+  if(mode==='credits'){
+   creditAccount=accounts[0]??'';creditBacking=null;creditNotice='';
+   if(!active&&data)void updateCreditAccount().then(()=>{if(mode==='credits'&&!active)render()});
+  }
   if(!login||accounts[0]?.toLowerCase()===data?.actor?.toLowerCase())return;
   const old=login;reset();void request('logout',{login:old}).catch(()=>{});void refresh(true).catch(()=>{});
  });
@@ -162,11 +294,14 @@ if(!jury)listen();
 async function action(key){
  const [op,v]=key.split(':'),i=Number(v);
  if(op==='home'){mode='home';selected=null;history.replaceState(null,'','/'+role);code=null}
+ else if(op==='credits'&&!jury){mode='credits';await updateCreditAccount()}
+ else if(['shield-credits','claim-credits','check-credits'].includes(op)){await creditAction(op);return}
  else if(op==='new')mode='new';
  else if(op==='map'){size=i;humans=Math.min(size,humans)}
  else if(op==='humans')humans=i;
  else if(op==='rounds')rounds=i;
  else if(op==='visibility')visibility=v;
+ else if(op==='funding')funding=v;
  else if(op==='open'){selected=v;mode='room'}
  else {
   const r=data.rooms.find(r=>r.id===selected);
@@ -182,14 +317,16 @@ async function action(key){
    const q={id:r?.id,revision:r?.revision,seat:i};
    if(op==='create'||op==='quick'){
     if(op==='quick'){size=4;humans=1;rounds=30;visibility='private'}
-    const config={humans,npcs:size-humans,rounds,visibility:humans>1?visibility:'private'};
+    const config={humans,npcs:size-humans,rounds,visibility:humans>1?visibility:'private',funding:humans&&op!=='quick'?funding:'sponsor'};
     selected=(await request('room',{config})).id;mode='room';
    }else if(op==='reserve'||op==='clear'){
     const address=op==='clear'?'':$('addr'+i).value.trim();
     if(op==='reserve'&&(!e.isAddress(address)||address===e.ZeroAddress))throw Error('Enter a valid Ethereum address.');
     await request('reserve',{...q,address});msg(address?'Invitation sent to the lobby.':'New invitation created. The previous link has expired.');
+   }else if(op==='position'){
+    await request(op,{...q,position:i});
    }else if(['join','cancel','leave'].includes(op)){
-    await request(op,q);
+    await request(op,op==='join'?{...q,position:i,seat:r.positions[i].joinSeat}:q);
     if(op!=='join'){selected=null;mode='home'}
     if(code){history.replaceState(null,'','/player');code=null}
    }else if(op==='start'){
@@ -209,12 +346,24 @@ async function action(key){
  }
  render();
 }
-root.addEventListener('click',async ev=>{
- const b=ev.target.closest('button[data-op]');if(!b||active||b.disabled)return;
- active=true;version++;b.disabled=true;
+async function activate(b){
+ if(!b||active||b.disabled)return;
+ active=true;version++;if(b.tagName==='BUTTON')b.disabled=true;
  try{await action(b.dataset.op)}
- catch(err){msg(err.code===4001?'Signature declined.':err.message);await refresh(true).catch(()=>{})}
- finally{active=false;b.disabled=false}
+ catch(err){
+  const message=err.code===4001?'Signature declined.':err.shortMessage||err.message;
+  if(mode==='credits')creditStatus(message);else msg(message);
+  await refresh(true).catch(()=>{});
+ }
+ finally{active=false;if(b.tagName==='BUTTON')b.disabled=false}
+}
+root.addEventListener('click',ev=>{void activate(ev.target.closest('[data-op]'))});
+root.addEventListener('keydown',ev=>{
+ const b=ev.target.closest('[role="button"][data-op]');
+ if(b&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();void activate(b)}
+});
+root.addEventListener('input',ev=>{
+ if(ev.target.id==='credit-amount'){requestedCredits=ev.target.value;syncCreditQuote()}
 });
 async function poll(){
  if(active)return;

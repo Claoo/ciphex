@@ -1,22 +1,24 @@
 import {randomBytes} from 'node:crypto';
 import {layout} from './public/rules.mjs';
-import {economyFor,isOpening,openingReserve} from './public/openings.mjs';
+import {capitalOrder,economyFor,fundingFor,isOpening,openingReserve,playerFunded} from './public/openings.mjs';
 
 export const random=()=>randomBytes(24).toString('base64url');
 export const allowedRounds=[5,15,30,50];
 export function check(value,why='Action not allowed'){if(!value)throw new Error(why)}
-export function settings({humans,npcs,rounds,visibility}){
+export function settings({humans,npcs,rounds,visibility,funding='sponsor'}){
  check([humans,npcs].every(v=>Number.isInteger(v)&&v>=0));
  const n=humans+npcs;
  check(n>=2&&n<=8&&allowedRounds.includes(rounds)&&['public','private'].includes(visibility),'Invalid match settings');
- return {humans,npcs,rounds,visibility};
+ check(['sponsor','players'].includes(funding)&&(funding!=='players'||humans>0),'Invalid funding mode');
+ return {humans,npcs,rounds,visibility,funding};
 }
 export function lookup(c){
  const m=layout(c.humans+c.npcs);
- return {name:m.name,n:m.n,systems:m.cells.length,...economyFor(c)};
+ return {name:m.name,n:m.n,systems:m.cells.length,...economyFor(c),...fundingFor(c)};
 }
 export function createRoom(address,input){
- const config={...settings(input),version:5,seed:randomBytes(4).readUInt32BE()},id='ranked-'+randomBytes(12).toString('hex');
+ const terms=settings(input);
+ const config={...terms,version:playerFunded(terms)?6:5,seed:randomBytes(4).readUInt32BE()},id='ranked-'+randomBytes(12).toString('hex');
  const seats=Array.from({length:config.humans},(_,i)=>({address:i===0?address:null,invite:null,code:random()}));
  return {id,maker:address,config,seats,revision:0,created:Date.now(),state:'waiting'};
 }
@@ -26,13 +28,27 @@ export function present(room,address,code){
  const member=host||seats.some(s=>address&&s.address===address);
  const invitation=seats.findIndex(s=>!s.address&&(address&&s.invite===address||code&&code===s.code&&(!s.invite||s.invite===address)));
  if(state!=='waiting'||(!member&&config.visibility==='private'&&invitation<0))return null;
- return {id,config,revision,created,host,invitation,member,ready:seats.every(s=>s.address),
-  seats:seats.map((s,i)=>({
+ const humanSeats=seats.map((s,i)=>({
     address:s.address,mine:!!address&&s.address===address,
     reserved:!!s.invite,eligible:!member&&!s.address&&(!address||!seats.some(x=>x!==s&&x.invite===address))&&
      ((s.invite?s.invite===address:config.visibility==='public')||invitation===i),
     ...(host&&!s.address?{code:s.code,invite:s.invite}:{})
-  }))};
+  }));
+ const own=humanSeats.findIndex(s=>s.mine);
+ const eligible=invitation>=0&&humanSeats[invitation].eligible?invitation:humanSeats.findIndex(s=>s.eligible);
+ const order=capitalOrder(config);
+ const positions=order.map((_,position)=>{
+  const seat=order.indexOf(position),s=humanSeats[seat];
+  const available=!s?.address&&!s?.reserved;
+  return {seat,canMove:own>=0&&own!==seat&&available,joinSeat:
+   s?.eligible?(invitation>=0&&seat!==invitation&&available?eligible:seat):available?eligible:-1};
+ });
+ return {id,config,revision,created,host,invitation,member,ready:seats.every(s=>s.address),seats:humanSeats,positions};
+}
+function chooseCapital(room,seat,position){
+ const order=capitalOrder(room.config).slice(),other=order.indexOf(position);
+ [order[seat],order[other]]=[order[other],order[seat]];
+ room.config.capitals=order;
 }
 export function update(room,actor,cmd){
  check(room.state==='waiting'&&room.revision===cmd.revision,'The lobby changed. Check the available seats.');
@@ -45,8 +61,20 @@ export function update(room,actor,cmd){
   check(!cmd.address||!room.seats.some(x=>x!==seat&&(x.address===cmd.address||x.invite===cmd.address)),'Adresa are deja un loc.');
   seat.invite=cmd.address||null;seat.code=random();break;
  case 'join':
-  check(Number.isInteger(cmd.seat)&&present(room,actor,cmd.code)?.seats[cmd.seat]?.eligible,'The seat is unavailable or the invitation expired.');
+  check(Number.isInteger(cmd.seat)&&seat,'The seat is unavailable or the invitation expired.');
+  if(cmd.position===undefined){
+   check(present(room,actor,cmd.code)?.seats[cmd.seat]?.eligible,'The seat is unavailable or the invitation expired.');
+  }else{
+   check(Number.isInteger(cmd.position)&&present(room,actor,cmd.code)?.positions[cmd.position]?.joinSeat===cmd.seat,
+    'That capital is unavailable or the invitation expired.');
+   chooseCapital(room,cmd.seat,cmd.position);
+  }
   seat.address=actor;seat.invite=null;seat.code=random();break;
+ case 'position':{
+  const own=room.seats.findIndex(s=>s.address===actor);
+  check(Number.isInteger(cmd.position)&&present(room,actor)?.positions[cmd.position]?.canMove,'That capital is unavailable.');
+  chooseCapital(room,own,cmd.position);break;
+ }
  case 'leave':
   check(!host&&seat?.address===actor);
   seat.address=null;seat.code=random();break;
@@ -58,23 +86,27 @@ export function update(room,actor,cmd){
  room.revision++;
 }
 export function startMessage(r,wei,nonce){
- const {name,stake,territory,prize,fee,prizePool}=lookup(r.config);
+ const {name,stake,territory,prize,fee,prizePool,perPlayer,sponsored}=lookup(r.config);
+ const ownFunds=playerFunded(r.config);
  const ranked=r.config.version>=4
   ?['Ranked v'+r.config.version+' / sponsored payouts / neutrals start with 0–2 troops',
-    ...(r.config.version===5?['Win by decoding X and completing the Safe Retreat Code.',
+    ...(r.config.version>=5?['Win by decoding X and completing the Safe Retreat Code.',
       'A newly found duplicate XKey fragment fills one missing Safe Retreat Code piece.']:[]),
     'Per seat: '+territory+' position / '+prize+' prize / '+fee+' game fee in cZAMAMock',
     'Prize pool: '+prizePool+' cZAMAMock. Human winner receives the full pool.',
-    'NPC win or no winner: prize contributions return to the sponsor.',
+    (ownFunds?'NPC win or no winner: each human gets their own prize contribution back.':'NPC win or no winner: prize contributions return to the sponsor.'),
     (r.config.version===5?'Safe Retreat Code recovery':'U-protected value')+' and prizes for humans go to the registered MetaMask wallets.',
     'Confirmed payout amounts appear in the final match results.',
-    'The sponsor funds all seats. Personal deposits: 0.',
+    ownFunds?'Each human funds '+perPlayer+' cZAMAMock from their wallet. Deposits close one hour after the arena is created.':'The sponsor funds all seats. Personal deposits: 0.',
+    ...(ownFunds?['Before play, cancelled entries are refunded. After start, refunds use the available balance, minus prior withdrawals.']:[]),
     'The signed gas cap includes any required shared deployments.']
   :isOpening(r.config)?[(r.config.version===3?'Ranked v3 / neutrals start with 0–2 troops':'Ranked v2 / guaranteed opening')+' / reserve '+openingReserve(r.config.rounds),
     'If required, the same gas limit covers deployment of six shared contracts.']:[];
+ const {homes,labels}=layout(r.config.humans+r.config.npcs);
+ const capitals=capitalOrder(r.config).slice(0,r.config.humans).map(i=>labels[homes[i]]);
  return ['cipheX Ranked · Sepolia 11155111','Start '+name+' / '+r.id,
   ...ranked,...(isOpening(r.config)?['Map seed '+r.config.seed+' / starting seat selected at creation']:[]),
-  'Players: '+r.seats.map(s=>s.address).join(', '),'NPC: '+r.config.npcs+' / Rounds: '+r.config.rounds,
-  'Sponsor: '+stake+' cZAMAMock / maximum '+wei+' wei in test gas',
+  'Players: '+r.seats.map((s,i)=>s.address+' → '+capitals[i]).join(', '),'NPC: '+r.config.npcs+' / Rounds: '+r.config.rounds,
+  'Sponsor: '+(ownFunds?sponsored:stake)+' cZAMAMock / maximum '+wei+' wei in test gas',
   'Revision '+r.revision+' / '+nonce].join('\n');
 }

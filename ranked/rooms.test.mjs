@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRoom,present,update,settings,lookup} from './rooms.mjs';
+import {createRoom,present,update,settings,lookup,startMessage} from './rooms.mjs';
+import {boardFor} from './public/openings.mjs';
 import {layout} from './public/rules.mjs';
 import {generate,match} from './simulate.mjs';
 import {capacity} from '../arena/capacity.mjs';
@@ -33,6 +34,42 @@ test('public reservations and duplicate claims',()=>{
  assert(!present(r,'C').seats[2].eligible);
  update(r,'C',{op:'join',seat:1,revision:1});
  assert.throws(()=>update(r,'D',{op:'join',seat:1,revision:2}));
+});
+test('humans select capitals without moving wallets, NPCs fill the remaining positions',()=>{
+ for(let n=2;n<=8;n++){
+  const r=createRoom('A',{...config,humans:1,npcs:n-1,funding:'players'});
+  const baseline=boardFor(r.config);
+  assert.equal(present(r,'A').positions[0].canMove,false);
+  update(r,'A',{op:'position',position:n-1,revision:0});
+  const match=boardFor(r.config);
+  assert.deepEqual(match.cells,baseline.cells);
+  assert.deepEqual(match.homes,[baseline.homes[n-1],...baseline.homes.slice(1,n-1),baseline.homes[0]]);
+  assert.equal(match.initial[match.homes[0]],0);
+  assert.deepEqual(r.seats.map(s=>s.address),['A']);
+  assert(startMessage(r,'100','nonce').includes('A → '+match.labels[match.homes[0]]));
+  assert.throws(()=>update(r,'A',{op:'position',position:0,revision:0}),/lobby changed/);
+  update(r,'A',{op:'start',revision:1});
+  assert.throws(()=>update(r,'A',{op:'position',position:0,revision:2}));
+ }
+});
+test('a guest can claim an NPC capital with an invitation and locked positions stay occupied',()=>{
+ const r=createRoom('A',config);
+ const cmd=(actor,op,body)=>update(r,actor,{op,revision:r.revision,...body});
+ cmd('A','reserve',{seat:1,address:'B'});
+ cmd('A','reserve',{seat:2,address:'C'});
+ assert.throws(()=>cmd('A','position',{position:1}),/unavailable/);
+ assert.throws(()=>cmd('F','position',{position:3}),/unavailable/);
+ assert.equal(present(r,'B').positions[3].joinSeat,1);
+ assert.equal(present(r,'B').positions[2].joinSeat,-1);
+ assert.throws(()=>cmd('B','join',{seat:1,position:2}),/unavailable/);
+ assert.throws(()=>cmd('B','join',{seat:-1,position:2}),/unavailable/);
+ cmd('B','join',{seat:1,position:3});
+ assert.equal(present(r,'A').positions[3].seat,1);
+ assert.throws(()=>cmd('C','join',{seat:2,position:3}),/unavailable/);
+ cmd('B','position',{position:4});
+ cmd('C','join',{seat:2,position:2});
+ assert.deepEqual(r.seats.map(s=>s.address),['A','B','C']);
+ assert.deepEqual(r.config.capitals,[0,4,2,1,3]);
 });
 test('every map and duration has a valid stake and an isolated reservation',()=>{
  for(let n=2;n<=8;n++)for(let h=0;h<=n;h++)for(const rounds of [5,15,30,50]){

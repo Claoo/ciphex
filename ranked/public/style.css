@@ -27,6 +27,28 @@
   height: calc(var(--map-height) * var(--map-scale));
   touch-action: pan-x pan-y;
 }
+.map-pan {
+  box-sizing: content-box;
+  width: calc(100% * var(--map-scale));
+  height: calc(var(--map-height) * var(--map-scale));
+  padding: calc(var(--map-height) / 2) 50%;
+}
+.map-pan > .map { width: 100%; height: 100%; touch-action: pan-x pan-y; }
+.map-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin: 7px 0;
+  padding: 6px 9px;
+  border: 1px solid #39526d;
+  border-radius: 8px;
+  background: #102034;
+}
+.map-selection-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-selection-actions button { min-height: 36px; padding: 5px 12px; }
+#order-controls { scroll-margin-block: 16px; }
 .map-viewport.zoomed .map { cursor: grab; }
 .map-viewport.dragging .map, .map-viewport.dragging .map g[role] { cursor: grabbing; }
 @media(max-width:850px) {

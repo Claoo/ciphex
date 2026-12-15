@@ -8,6 +8,8 @@ import {RankCombat} from "./RankCombat.sol";
 
 import {Settlement} from "./Settlement.sol";
 import {RankAwards} from "./RankAwards.sol";
+import {RankEntry} from "./RankEntry.sol";
+import {IERC7984Receiver} from "@openzeppelin/confidential-contracts/interfaces/IERC7984Receiver.sol";
 contract RankArena {
     address public immutable keeper;
     IMatchCredit public immutable token;
@@ -44,12 +46,14 @@ contract RankArena {
     function matchStake(uint64 standard,uint8) internal view virtual returns(uint64){return standard;}
     function withdrawalRecipient(address account) internal view virtual returns(address){return account;}
     function retreatRequired() internal pure virtual returns(bool){return false;}
+    function prepareFunding() internal virtual {}
     function setup(address[] calldata wallets,address[] calldata readers,address spectator,bytes calldata coords,bytes calldata bases,uint8 rounds) external {
         require(players==0&&wallets.length==readers.length&&spectator!=address(0));
         boardData.initialReserve=startingReserve(rounds);
         boardData.neutralUnits=neutralUnits();
         stake=matchStake(Settlement.configure(boardData,puzzle,readers,spectator,coords,bases,rounds),uint8(wallets.length));
         observer=spectator;accounts=wallets;players=uint8(readers.length);winner=players;
+        prepareFunding();
         // Select one starting seat for the entire match. Preserve full rounds and v1 order.
         if(boardData.initialReserve!=90)slot=uint16(uint256(keccak256(abi.encode(block.prevrandao,address(this))))%players);
         // configure bounds rounds to 50 and players to 2..8.
@@ -58,7 +62,7 @@ contract RankArena {
             alive=uint8((uint16(1)<<players)-1);
         }
     }
-    function seed(uint8 count) external operational {
+    function seed(uint8 count) public virtual operational {
         require(!ended&&!ready&&count>0&&initialized+count<=puzzle.tiles.length/2);
         ebool h=RankCombat.seed(puzzle,boardData,token,stake,initialized,count);
         if(initialized==0)backing=h;
@@ -139,7 +143,7 @@ contract RankArenaV3 is RankArenaOpen {
     constructor(address sponsor,IMatchCredit asset) RankArenaOpen(sponsor,asset) {}
     function neutralUnits() internal pure override returns(uint8){return 2;}
     event Cancelled(uint16 step,address indexed refundTo);
-    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) external operational {
+    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) external virtual operational {
         require(stake!=0&&!ended&&!released&&step==expected&&euint32.unwrap(pending)==0);
         ended=true;released=true;cancelled=true;
         Settlement.cancel(accounts,token,deadline,signatures);
@@ -151,7 +155,7 @@ contract RankArenaV3 is RankArenaOpen {
 // the sole recipient of its protected wealth and any earned prize.
 contract RankArenaV4 is RankArenaV3 {
     constructor(address sponsor,IMatchCredit asset) RankArenaV3(sponsor,asset) {}
-    RankAwards.Progress private awards;
+    RankAwards.Progress internal awards;
     // Linked-library events are declared here for clients following this arena.
     event SeatAward(uint8 indexed seat, address indexed recipient, bytes32 amount, uint64 prize);
     event SponsorSettlement(bytes32 amount, uint64 prizeRefund);
@@ -168,7 +172,7 @@ contract RankArenaV4 is RankArenaV3 {
         address human=RankAwards.owner(account);
         return human==address(0)?keeper:human;
     }
-    function settle() external override operational {
+    function settle() external virtual override operational {
         require(ended&&!released);
         released=RankAwards.advance(puzzle,boardData,accounts,awards,token,observer,winner);
     }
@@ -177,4 +181,112 @@ contract RankArenaV4 is RankArenaV3 {
 contract RankArenaV5 is RankArenaV4 {
     constructor(address sponsor,IMatchCredit asset) RankArenaV4(sponsor,asset) {}
     function retreatRequired() internal pure override returns(bool){return true;}
+}
+
+contract RankArenaV6 is RankArenaV5,IERC7984Receiver {
+    RankEntry.Deposits private deposits;
+    euint64 private cancelBalance;
+    uint64[8] private cancelAmounts;
+    uint8 private refundSeat;
+    bool private refundsPriced;
+    event EntryRefund(uint8 indexed seat,address indexed recipient,bytes32 amount);
+
+    constructor(address sponsor,IMatchCredit asset) RankArenaV5(sponsor,asset) {}
+
+    function prepareFunding() internal override {
+        for(uint8 seat;seat<players;seat++){
+            if(RankAwards.owner(accounts[seat])!=address(0))deposits.humans++;
+        }
+        require(deposits.humans>0);
+        deposits.deadline=uint64(block.timestamp+1 hours);
+    }
+
+    function entryAmount() public view returns(uint64){
+        return (45+uint64(boardData.initialReserve))*500_000;
+    }
+
+    function fundingDeadline() external view returns(uint64){return deposits.deadline;}
+    function entriesConfirmed() external view returns(bool){return deposits.confirmed;}
+    function depositStatus(uint8 seat) external view returns(ebool){return deposits.paid[seat];}
+
+    function onConfidentialTransferReceived(address operator,address from,euint64 amount,bytes calldata data)
+        external returns(ebool)
+    {
+        require(msg.sender==address(token)&&operator==from&&data.length==1&&!ended&&!deposits.confirmed&&block.timestamp<=deposits.deadline);
+        uint8 seat=uint8(data[0]);
+        require(seat<deposits.humans&&RankAwards.owner(accounts[seat])==from);
+        return RankEntry.accept(deposits,seat,amount,entryAmount());
+    }
+
+    function confirmDeposits(bytes calldata proof) external operational{
+        require(!ended&&!deposits.confirmed&&block.timestamp<=deposits.deadline);
+        RankEntry.confirm(deposits,proof);
+    }
+
+    function seed(uint8 count) public override {
+        require(deposits.confirmed);
+        super.seed(count);
+    }
+
+    function settle() external override operational {
+        require(ended&&!cancelled&&!released);
+        released=RankAwards.advancePlayerFunded(puzzle,boardData,accounts,awards,token,observer,winner,deposits.humans);
+    }
+
+    function cancel(uint16 expected,uint64 deadline,bytes calldata signatures) external override operational {
+        require(stake!=0&&!ended&&!released&&step==expected&&euint32.unwrap(pending)==0);
+        if(ready||block.timestamp<=deposits.deadline)Settlement.verifyCancellation(accounts,deadline,signatures);
+        ended=true;cancelled=true;
+        if(ready){
+            cancelBalance=token.confidentialBalanceOf(address(this));
+            FHE.makePubliclyDecryptable(cancelBalance);
+            for(uint8 seat;seat<deposits.humans;seat++){
+                euint64 paid=payouts[seat];
+                if(euint64.unwrap(paid)!=0)FHE.makePubliclyDecryptable(paid);
+            }
+        }
+        emit Cancelled(step,keeper);
+    }
+
+    function cancellationBalance() external view returns(euint64){return cancelBalance;}
+    function confirmRefunds(uint64 balance,uint64[] calldata paid,bytes calldata proof) external operational {
+        require(cancelled&&ready&&!refundsPriced&&paid.length==deposits.humans);
+        bytes32[] memory handles=new bytes32[](deposits.humans+1);
+        handles[0]=euint64.unwrap(cancelBalance);
+        bytes memory values=abi.encode(balance);
+        uint256 count=1;
+        uint64 entry=entryAmount();
+        uint64 owed;
+        for(uint8 seat;seat<deposits.humans;seat++){
+            bytes32 handle=euint64.unwrap(payouts[seat]);
+            if(handle==bytes32(0))require(paid[seat]==0);
+            else{
+                handles[count++]=handle;
+                values=bytes.concat(values,abi.encode(paid[seat]));
+            }
+            uint64 due=entry>paid[seat]?entry-paid[seat]:0;
+            cancelAmounts[seat]=due;
+            owed+=due;
+        }
+        assembly ("memory-safe"){mstore(handles,count)}
+        FHE.checkSignatures(handles,values,proof);
+        if(balance<owed)for(uint8 seat;seat<deposits.humans;seat++){
+            cancelAmounts[seat]=uint64(uint128(cancelAmounts[seat])*balance/owed);
+        }
+        refundsPriced=true;
+    }
+
+    function settleCancelled() external operational {
+        require(cancelled&&!released&&(!ready||refundsPriced));
+        if(refundSeat==deposits.humans){
+            released=true;
+            Settlement.release(token,keeper);
+            return;
+        }
+        uint8 seat=refundSeat++;
+        address recipient=RankAwards.owner(accounts[seat]);
+        euint64 requested=ready?FHE.asEuint64(cancelAmounts[seat]):RankEntry.unopenedRefund(deposits,seat,entryAmount());
+        euint64 actual=RankEntry.pay(token,recipient,observer,requested);
+        emit EntryRefund(seat,recipient,euint64.unwrap(actual));
+    }
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {provision,steps,prizeSteps,reusedLibraries,retreatReuse,deploymentArgs} from './provision.mjs';
-import {boardFor,economyFor,roundAt,seedPlan} from './public/openings.mjs';
+import {boardFor,economyFor,fundingFor,roundAt,seedPlan} from './public/openings.mjs';
 import {createRoom,lookup,startMessage} from './rooms.mjs';
 test('only the first signed game deploys the implementation, with recovery',async()=>{
  let record,fail=true;
@@ -67,4 +67,13 @@ test('v5 reuses compatible libraries and links new discovery and combat alongsid
  assert.deepEqual(deployed,['RankSecrets','RankCombat','RankArenaV5','GameFactory']);
  for(const name of retreatReuse)assert.equal(addresses[name],base[name]);
  assert.equal(economyFor({humans:1,npcs:2,rounds:30,version:5}).stake,130.5);
+});
+test('player-funded terms reserve only the sponsor share and pin the full wallet entry',()=>{
+ const room=createRoom('owner',{humans:2,npcs:2,rounds:30,visibility:'private',funding:'players'});
+ assert.equal(room.config.version,6);
+ assert.deepEqual(fundingFor(room.config),{perPlayer:32.5,sponsored:110});
+ const terms=startMessage(room,'990000000000000','challenge');
+ assert.match(terms,/Each human funds 32.5 cZAMAMock/);
+ assert.match(terms,/Sponsor: 110 cZAMAMock/);
+ assert.throws(()=>createRoom('owner',{humans:0,npcs:4,rounds:30,visibility:'private',funding:'players'}));
 });

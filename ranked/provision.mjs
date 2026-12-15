@@ -6,7 +6,9 @@ export const prizeSteps=['RankAwards','RankArenaV4','GameFactory'];
 export const reusedLibraries=['RankBoard','RankSecrets','Settlement','RankCombat'];
 export const retreatReuse=['RankBoard','Settlement','RankAwards'];
 const retreatSteps=['RankBoard','RankSecrets','Settlement','RankCombat','RankAwards','RankArenaV5','GameFactory'];
-export const deploymentSteps=version=>version===5?retreatSteps:version===4?[...reusedLibraries,...prizeSteps]:steps;
+export const fundedReuse=['RankBoard','RankSecrets','RankCombat'];
+const fundedSteps=['RankBoard','RankSecrets','Settlement','RankCombat','RankAwards','RankEntry','RankArenaV6','GameFactory'];
+export const deploymentSteps=version=>version===6?fundedSteps:version===5?retreatSteps:version===4?[...reusedLibraries,...prizeSteps]:steps;
 export const arenaModel=version=>version>=3?'RankArenaV'+version:version===2?'RankArenaOpen':'RankArena';
 export function deploymentArgs(name,addresses,payer,wrap,version=3){
  assert(deploymentSteps(version).includes(name));

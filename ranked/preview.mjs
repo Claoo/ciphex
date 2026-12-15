@@ -4,7 +4,7 @@ import {pipeline} from 'node:stream/promises';
 
 const local='127.0.0.1:18869';
 const originFile=process.env.RANKED_PREVIEW_ORIGIN_FILE??'/preview/origin';
-const assets=/^\/(?:player|jury|index\.html|(?:directory|openings|game|app|auth|finance|rules|maps|ethers)\.mjs|(?:encrypt|sw)\.js|(?:style|directory)\.css|icon-(?:192|512)\.png|(?:player|jury)\.webmanifest)?$/;
+const assets=/^\/(?:player|jury|index\.html|(?:directory|openings|game|app|auth|finance|credits|rules|maps|ethers)\.mjs|(?:encrypt|sw)\.js|(?:style|directory)\.css|icon-(?:192|512)\.png|(?:player|jury)\.webmanifest)?$/;
 
 createServer(async(req,res)=>{
  try{

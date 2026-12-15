@@ -55,7 +55,9 @@ await post('reserve',x,{...q,address:b.address});q.revision++;
 assert.equal((await post('list',z,{code})).rooms.length,0);
 assert.equal((await post('list',y)).rooms[0].invitation,1);
 await assert.rejects(post('join',z,q));
-await post('join',y,q);q.revision++;
+await post('join',y,{...q,position:5});q.revision++;
+await assert.rejects(post('position',x,{...q,position:5}));
+await post('position',x,{...q,position:6});q.revision++;
 await assert.rejects(post('cancel',y,q));
 status.free=0;await assert.rejects(post('quote',x,q));status.free=3;
 const {message,key,gas}=await post('quote',x,q);
@@ -73,7 +75,8 @@ async function launch(id,revision){
  const checkpoint=JSON.parse(await readFile('/secrets/'+id+'/state.json'));
  assert.equal(checkpoint.npcMemory.length,view.config.npcs);
 }
-await launch(id,2);assert.deepEqual(entries.at(-1).users,[a.address,b.address]);
+await launch(id,3);assert.deepEqual(entries.at(-1).users,[a.address,b.address]);
+assert.deepEqual(entries.at(-1).config.capitals,[6,5,2,3,4,1,0,7]);
 await launch((await room(0)).id,0);assert.deepEqual(entries.at(-1).users,[]);
 const pub=await room(2,'public');
 const rows=await Promise.allSettled([y,z].map(w=>post('join',w,{...pub,revision:0,seat:1})));

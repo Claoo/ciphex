@@ -11,11 +11,13 @@ const $=i=>document.getElementById(i),root=$('root'),chain=11155111;
 const id=new URLSearchParams(location.search).get('match');
 let m,names,batches,plan;
 const cache=key=>'ranked.'+id+'.'+key;
-const actions=['Pass','Attack','Transfer','Reinforcement','Withdrawal'];
-let g=null,ticket=jury?'':sessionStorage.getItem(cache('ticket')),session=null,screen='game',sel=-1,parts={},mode=0,busy='',notice='',last='',txOpen=false,replay=-1,as=-1,connected='',online=false,activeMM;
+const actions=['Pass','Attack','Transfer','Reinforce','Withdrawal'];
+let g=null,ticket=jury?'':sessionStorage.getItem(cache('ticket')),session=null,screen='game',sel=-1,parts={},orderKind=0,busy='',notice='',last='',txOpen=false,replay=-1,as=-1,connected='',online=false,activeMM;
 const zoomSteps=[1,1.35,1.8,2.4,3.2];
-let zoomLevel=0,mapScroll={left:0,top:0},zoomAnchor=null,mapDrag=null,renderAfterDrag=false,suppressMapClickUntil=0;
+let zoomLevel=0,mapScroll={left:0,top:0},zoomAnchor=null,zoomTarget=null,mapDrag=null,renderAfterDrag=false,suppressMapClickUntil=0;
 let draftOrder=null;
+let focused=false;
+let depositHash='',depositSeat=-1;
 let reconnecting=null;
 let mapFeedback=null,feedbackTimer;
 const api=async(op,body={})=>{
@@ -59,6 +61,8 @@ const stages={provision:'Checking Ranked contracts',start:'Preparing the match',
 function stage(){
  if(g.stage==='cancel')return g.pause||'Sepolia · returning the encrypted balance';
  if(g.stage==='payout')return g.pause||'Zama · confirming the transferred amounts';
+ if(g.stage==='deposits')return g.pause||'Waiting for confirmed player deposits';
+ if(g.stage==='confirm deposits')return g.pause||'Sepolia · confirming all player deposits';
  const [k,v]=g.stage.split(' ');
  if(k==='award')return g.pause||'Sepolia · settling seat '+(Number(v)+1)+' / '+m.n;
  return (!online?'Connection lost':busy||g.pause||stages[k]||({deploy:'Deploying contract · '+v,seed:'FHE generation · batch '+(1+plan.findIndex(x=>x.offset===Number(v)))+' / '+batches,act:'Sepolia · confirming the order',publish:'Sepolia · confirming result publication',grant:'Authorizing replay'}[k])||'Publishing '+k)
@@ -92,7 +96,9 @@ const attackIcon='<path d="M-.14,.13 .14,-.13 M-.02,-.13 H.14 V.03"/>';
 const reinforceIcon='<path d="M0,-.17 .15,-.11 V.02 Q.13,.11 0,.18 Q-.13,.11 -.15,.02 V-.11 Z M-.065,0 H.065 M0,-.06 V.06"/>';
 const transferIcon='<path d="M-.16,0 H.14 M.035,-.10 .145,0 .035,.10"/>';
 function mapOrder(f,points){
- const current=visibleOrder(f);
+ const staged=orderKind&&acting()?Object.entries(parts).filter(([,n])=>n>0).map(([id,n])=>[Number(id),n]):[];
+ const current=visibleOrder(f)??(staged.length?{planning:true,order:{kind:orderKind,target:sel,sources:staged.map(([i])=>i)},
+  draft:{parts:staged,amount:staged.reduce((sum,[,n])=>sum+n,0)}}:null);
  const order=current?.order;
  const flash=!g.complete&&mapFeedback?.step===f?.step&&mapFeedback.until>Date.now()?mapFeedback:null;
  const p=points[order?.target],end=points[flash?.target];
@@ -114,7 +120,7 @@ function mapOrder(f,points){
    return '<path class="order-arrow" stroke-width="'+weight+'" d="M'+tail+' L'+tip+' M'+left+' L'+tip+' L'+right+'"/>'+
     (units==null?'':'<text class="order-count" x="'+add(.49,.2)[0]+'" y="'+add(.49,.2)[1]+'">'+units+'</text>');
   }).join('');
-  output+='<g class="map-order '+theme+'" aria-label="'+actions[order.kind]+' pending" data-map-order="'+theme+'">'+from+
+  output+='<g class="map-order '+theme+'" aria-label="'+actions[order.kind]+(current.planning?' draft':' pending')+'" data-map-order="'+theme+'">'+from+
    '<g transform="translate('+x+','+(y+.69)+')"><rect x="-.39" y="-.18" width=".78" height=".36" rx=".15"/>'+
    '<g class="order-icon" transform="translate(-.2,0) scale(.8)">'+icon+'</g>'+
    '<text x=".13" y=".095">'+(amount??'…')+'</text></g></g>';
@@ -132,22 +138,32 @@ function ledger(){
  return '<details id="audit" '+(txOpen?'open':'')+'><summary>Transactions · '+g.receipts.length+' transactions · '+gas.toLocaleString('en-US')+' gas · '+sum.toFixed(9)+' SepETH</summary>'+
  (g.match?'<p>'+scan(g.match,'MatchArena')+' · '+g.accounts.map((a,i)=>scan(a,names[i])).join(' · ')+'</p>':'')+g.history.slice(-7).map(a=>'<div class="spread"><small>'+ (stages[a.name]||a.name)+'</small><small>'+duration(a.ms)+'</small></div>').join('')+g.receipts.slice().reverse().map(t=>'<div class="spread">'+scan(t.hash,t.label,'tx')+'<small>'+Number(t.gasUsed).toLocaleString('en-US')+' gas · Block '+t.block+'</small></div>').join('')+'</details>'
 }
-function orderBox(f,v){
- const own=f.owners[sel]===g.seat;
- const sources=m.links[sel].filter(i=>f.owners[i]===g.seat&&v.balances[i]>1);
- const max=own?Math.max(0,10-v.balances[sel]):Infinity;
- const ids=mode===3?[255]:sources;
+function orderSources(f,v){
+ return m.links[sel].filter(i=>i>=0&&f.owners[i]===g.seat&&v.balances[i]>1);
+}
+function availableOrders(f,v){
+ if(!acting()||sel<0||!v?.balances)return [];
+ const neighbours=orderSources(f,v).length>0;
+ if(f.owners[sel]!==g.seat)return neighbours?[1]:[];
+ if(!(v.balances[sel]<10))return [];
+ return [...(neighbours?[2]:[]),...(v.reserve>0?[3]:[])];
+}
+function orderBox(f,v,kind){
+ const own=kind!==1;
+ const max=own?10-v.balances[sel]:Infinity;
+ const ids=kind===3?[255]:orderSources(f,v);
  const sum=ids.reduce((a,i)=>a+(parts[i]||0),0);
  const list=ids.map(i=>{
   const n=parts[i]||0,limit=Math.min(i===255?v.reserve:v.balances[i]-1,max-sum+n);
   const control=(t,a,disabled,c='')=>btn(t,'adjust:'+i+':'+a,c,disabled);
   return '<div class="src"><div><b>'+(i===255?'Reserve':label(m,f.owners,i))+'</b><small>Max. '+limit+'</small></div>'+control('−',n-1,!n)+'<b>'+n+'</b>'+control('+',n+1,n>=limit)+control('×',0,!n,'red')+control('✓',limit,n>=limit,'green')+'</div>';
  }).join('');
- const kind=own?mode===3?3:2:1;
- return '<div class="tabs">'+(own&&max&&v.reserve?btn('Neighbours','mode:0',mode===0?'chosen':'')+btn('Reserve','mode:3',mode===3?'chosen':''):'')+'</div>'+
- (!max?'<p>This system already meets the reinforcement limit of 10 troops. Choose another target.</p>':list?'<h3>'+['','Attack','Transfer','Reinforcement'][kind]+'</h3>'+list+'<small>× exclude · ✓ max</small>':'<p>Choose a target next to a system you own with at least two troops.</p>')+
- '<div class="row">'+(list&&max?btn(sum?['','Attack','Transfer','Reinforce'][kind]+' · '+sum:'Choose troops','act:'+kind,'cta',!sum):'')+btn('Pass','act:0')+'</div>'+
- '<details><summary>Withdraw from match</summary><p>Complete the Safe Retreat Code to recover the value of your reserve and remaining troops. Withdrawal is permanent.</p>'+btn('Confirm withdrawal','act:4','red')+'</details>'
+ return '<section class="info" id="order-controls" aria-labelledby="order-heading"><h3 id="order-heading" tabindex="-1">'+actions[kind]+' · '+m.labels[sel]+'</h3>'+
+ (kind===3?'<p>Send troops from reserve.</p>':kind===2?'<p>Move troops from your neighbouring systems.</p>':'')+
+ list+'<div class="row">'+btn(sum?actions[kind]+' · '+sum:'Choose troops','act:'+kind,'cta',!sum)+btn('Cancel','cancel-order')+'</div></section>';
+}
+function withdrawControl(){
+ return '<details><summary>Withdraw from match</summary><p>Complete the Safe Retreat Code to recover the value of your reserve and remaining troops. Withdrawal is permanent.</p>'+btn('Confirm withdrawal','act:4','red')+'</details>';
 }
 function neutralHint(f){
  if(f.owners[sel]!==m.n)return '';
@@ -199,7 +215,8 @@ function panel(f){
  const timeline=!waiting&&!g.complete?'<div class="steps">'+['Order','Confirmation','Zama KMS','Publication','Private view'].map((l,i)=>'<span class="'+(i===({order:0,npc:0,act:1,kms:2,publish:3,private:4}[g.stage.split(' ')[0]]??0)?'chosen':'')+'">'+(i+1)+' · '+l+'</span>').join('')+'</div>':'';
  return '<aside><div class="tag">'+(g.complete?'Replay · Step '+f.step:ended()?'Final':'P'+(who+1)+' · Next '+names[next])+'</div><h2>'+state+'</h2>'+
  (g.complete?'':!waiting?(pendingMove(f)||'<p>'+names[who]+' · '+stage()+' · <span data-clock="'+g.changed+'"></span></p>')+timeline:playing?help:!mine()&&!jury&&g.config.humans?'<p>Authorize your session to see your troops and play. The authorization is valid for up to seven days in this tab.</p>':'<p>Waiting for '+names[who]+'. There is no turn timer.</p>')+event+info+
- (playing?orderBox(f,v):'')+(!mine()&&!jury&&!g.complete&&g.config.humans?login():'')+privateInfo+
+ (playing?((availableOrders(f,v).includes(orderKind)?orderBox(f,v,orderKind):'')+'<div class="row">'+btn('Pass','act:0')+'</div>'+withdrawControl()):'')+
+ (!mine()&&!jury&&!g.complete&&g.config.humans?login():'')+privateInfo+
  (jury&&!g.complete?'<p class="muted">Only public data is visible during play. Player views and secrets unlock after settlement.</p>':'')+'</aside>'
 }
 function cancelControls(){
@@ -210,7 +227,8 @@ function cancelControls(){
  const signed=a.signed.map(i=>g.config.humans?names[i]:'Organizer').join(', ');
  return '<details id="cancelBox"><summary>Cancel by agreement · '+count+'/'+a.required+'</summary>'+
  '<p>'+(g.config.humans?'Every human player must sign.':'The organizer must sign.')+
- ' The remaining cZAMAMock balance returns to sponsor '+short(a.refundTo)+'. Cancelling leaves the map hidden and the match without a winner. Gas fees are non-refundable.</p>'+
+ (a.playerFunded?' Before play, each confirmed player deposit is returned. After start, refunds are capped at each deposit less prior withdrawals and share any shortfall proportionally.':
+ ' The remaining cZAMAMock balance returns to sponsor '+short(a.refundTo)+'.')+' Cancelling leaves the map hidden and the match without a winner. Gas fees are non-refundable.</p>'+
  (signed?'<p>Signed by '+signed+' · valid until '+new Date(a.deadline*1000).toLocaleTimeString('en-US')+'</p>':'')+
  btn('Sign cancellation in MetaMask','cancelMatch','red',!!busy||!online)+'</details>';
 }
@@ -231,7 +249,7 @@ function financesBanner(f){
  if(!mine()||g.complete||!f.private)return '';
  const money=seatFinances(g.economy,f.private,Boolean(f.alive&(1<<g.seat)));
  return '<section class="finance-banner" aria-label="Your match finances">'+
-  '<div><b>My finances</b><small>cZAMAMock · sponsored</small>'+
+  '<div><b>My finances</b><small>cZAMAMock · '+(g.funding?'player-funded':'sponsored')+'</small>'+
   (g.config.version>=4?'<small>Payout wallet '+scan(g.users[g.seat],short(g.users[g.seat]))+'</small>':'')+'</div>'+
   stat(amount(money.invested),'Invested')+stat(amount(money.position),'Position value')+
   '<div><b class="'+profitClass(money.profit)+'">'+profit(money.profit)+'</b><small>Game P/L</small></div>'+
@@ -258,8 +276,8 @@ function resultsScreen(){
   '<div class="finish-title"><h2>Final standings</h2><span>cZAMAMock</span></div>'+
   '<ol class="finish-list" role="list" aria-label="Ranked by total game value">'+standings.map(resultRow).join('')+'</ol>'+
   refund+'<details class="finish-notes"><summary>How totals are calculated</summary>'+
-  '<p>Game value adds earlier withdrawals and any prize to the larger of the final position and Safe Retreat Code recovery. The final position values troops and reserve. Game P/L subtracts the sponsored investment.</p>'+
-  '<p>Paid out shows confirmed withdrawals, Safe Retreat Code recovery and prizes. The app ranks equal totals together.</p></details>')+'</section>';
+  '<p>Game value adds earlier withdrawals, any prize and any prize refund to the larger of the final position and Safe Retreat Code recovery. The final position values troops and reserve. Game P/L subtracts the initial entry amount.</p>'+
+  '<p>Paid out shows confirmed transfers to the registered wallet. The app ranks equal totals together.</p></details>')+'</section>';
 }
 function finishProgress(){
  const f=g.finish;
@@ -277,12 +295,13 @@ function finishProgress(){
   row('Replay data · Zama KMS',g.stage==='archive'?'Loading':'Pending',false)+'</ul>';
 }
 function resultRow(row){
- const {seat,place,invested,position,earlier,recovery,prize,total,profit:net,paid,status,award}=row;
+ const {seat,place,invested,position,earlier,recovery,prize,stakeRefund,total,profit:net,paid,status,award}=row;
  const won=status==='Winner';
  const paidAmount=award?.paid?scan(award.hash,amount(paid),'tx'):amount(paid);
- const valueDetails=stat(amount(invested),'Sponsored investment')+stat(amount(position),'Final position')+
+ const valueDetails=stat(amount(invested),g.funding&&seat<g.config.humans?'Player deposit':'Sponsored investment')+stat(amount(position),'Final position')+
   stat(amount(earlier),'Earlier withdrawals')+
-  (g.settlement?stat(amount(recovery),'Safe Retreat Code recovery')+stat(amount(prize),'Prize'):'');
+  (g.settlement?stat(amount(recovery),'Safe Retreat Code recovery')+stat(amount(prize),'Prize'):'')+
+  (stakeRefund?stat(amount(stakeRefund),'Prize contribution returned'):'');
  return '<li class="finish-entry'+(won?' finish-winner':'')+'"'+(place?' value="'+place+'"':'')+
   ' style="--seat-color:'+colors[seat]+'"><div class="finish-rank" aria-label="'+(place?'Place '+place:'Unranked')+'">'+(place?'#'+place:'—')+'</div>'+
   '<div class="finish-player"><b>'+names[seat]+'</b><small>'+(seat<g.config.humans?'Human':'NPC')+
@@ -296,6 +315,8 @@ function resultRow(row){
 }
 function gameScreen(){
  const f=pickFrame();
+ if(g.funding?.refundsPending)return nav()+'<section class="info"><h2>Returning player deposits</h2><p role="status">'+stage()+'</p></section>';
+ if(!f&&g.funding&&!g.funding.confirmed)return nav()+fundingScreen();
  const deploying=g.receipts.some(t=>t.label.startsWith('deploy '))||g.stage.startsWith('deploy ');
  const sharedDeployments=g.config.version>=4
   ?(g.stage==='deploy RankBoard'||g.receipts.some(t=>t.label==='deploy RankBoard')?7:g.config.version===5?4:3)
@@ -308,11 +329,46 @@ function gameScreen(){
  financesBanner(f)+
  '<div class="turns" style="--count:'+m.n+'">'+names.map((n,i)=>'<div class="'+(i===turn()&&!ended()?'current':'')+'" style="--c:'+colors[i]+'"><b>P'+(i+1)+' · '+n+'</b><small>'+(!(f.alive&(1<<i))?'Eliminated':ended()?'Final':i===turn()?'To move':rank(i)<rank(turn())?'✓ Moved':i<g.config.humans?'Player':'NPC')+'</small></div>').join('')+'</div>'+
  (g.complete?'<section class="row">'+btn('Results','results')+btn('←','back','',f.step===0)+'<b>'+f.step+' / '+(g.frames.length-1)+'</b>'+btn('→','next','',f.step===g.frames.length-1)+'<select id="pov" aria-label="Replay perspective">'+['Public',...names,'Observer'].map((a,i)=>'<option value="'+(i-1)+'" '+(i-1===as?'selected':'')+'>'+a+'</option>').join('')+'</select></section>':'')+
- '<div class="grid"><section class="sky"><div class="toolbar"><small>'+m.cells.length+' systems · ★ Capital</small>'+zoomControls()+'</div>'+
+ '<div class="grid"><section class="sky"><div class="toolbar"><small>'+m.cells.length+' systems · ★ Capital</small>'+zoomControls()+
+ (focused?btn('← Galaxy map','map-overview'):'')+'</div>'+
+ (focused&&sel>=0?'<div class="map-selection" role="region" aria-label="Selected system '+m.labels[sel]+'"><strong>'+label(m,f.owners,sel)+
+ (m.homes.includes(sel)?' · Capital':'')+'</strong><div class="map-selection-actions">'+
+ availableOrders(f,view()).map(kind=>btn(actions[kind],'choose-order:'+kind,kind===orderKind?'chosen':'')).join('')+'</div></div>':'')+
  '<div id="map-viewport" class="map-viewport'+(zoomLevel?' zoomed':'')+'" style="--map-scale:'+zoomSteps[zoomLevel]+'"'+
- (zoomLevel?' tabindex="0" role="region" aria-label="Zoomed map. Scroll or drag to move."':'')+'>'+mapSvg()+'</div>'+
- '<small>Owner – coordinates – Defence &nbsp; · &nbsp; 0 neutral &nbsp; · &nbsp; T troops</small></section>'+panel(f)+'</div>'+
+ (zoomLevel?' tabindex="0" role="region" aria-label="Zoomed map. Scroll or drag to move."':'')+'>'+
+ (zoomLevel?'<div class="map-pan">'+mapSvg()+'</div>':mapSvg())+'</div>'+
+ '<small>Owner – coordinates – Defence &nbsp; · &nbsp; 0 neutral &nbsp; · &nbsp; T troops</small>'+
+ '</section>'+panel(f)+'</div>'+
  '<div class="foot">Zama · KMS pending '+(g.stage==='kms'?1:0)+' &nbsp; Last move '+(last?duration(last.ms):'—')+' &nbsp; Average '+(last?duration(moves.reduce((a,x)=>a+x.move.ms,0)/moves.length):'—')+' &nbsp; Total <span '+(g.complete?'':'data-clock="'+g.since+'"')+'>'+duration((g.complete?g.changed:Date.now())-g.since)+'</span></div>'+ledger();
+}
+function fundingScreen(){
+ const f=g.funding,paid=f.paid.filter(Boolean).length,expired=Date.now()>=f.deadline*1000;
+ const verified=Boolean(f.paid[depositSeat]);
+ return '<section class="info" aria-labelledby="deposit-title"><h1 id="deposit-title">Fund this match</h1>'+
+  '<p>'+amount(f.perPlayer)+' cZAMAMock per human player · '+paid+' of '+f.paid.length+' deposits verified.</p>'+
+  '<p>Deposit deadline '+new Date(f.deadline*1000).toLocaleString()+'. The sponsor funds NPCs and neutral systems and pays move gas.</p>'+
+  '<ul>'+f.paid.map((value,seat)=>'<li>'+names[seat]+' · '+(value?'Deposit verified':'Waiting for deposit')+'</li>').join('')+'</ul>'+
+  (jury?'':btn(verified?'Deposit verified':'Deposit '+amount(f.perPlayer)+' cZAMAMock','deposit','cta',!!busy||!online||expired||verified||paid===f.paid.length))+
+  (jury||verified||expired?'':' <a href="/player#credits='+encodeURIComponent(id)+'&amp;amount='+encodeURIComponent(f.perPlayer)+'">Get Game Credits</a>')+
+  (depositHash?'<p>'+scan(depositHash,'View submitted deposit','tx')+(verified?' · Verified.':' · The game is checking acceptance.')+'</p>':'')+
+  '<p role="status">'+(expired?'Deposit window closed.':busy||stage())+'</p></section>';
+}
+async function deposit(){
+ const f=g.funding,match=g.match;
+ if(!f||f.confirmed||f.refundsPending||Date.now()>=f.deadline*1000)throw Error('Deposits are closed.');
+ const mm=provider();
+ const [selected]=await mm.request({method:'eth_requestAccounts'}),address=e.getAddress(selected),seat=g.users.indexOf(address);
+ if(seat<0)throw Error('Select your registered wallet in MetaMask.');
+ depositSeat=seat;
+ if(f.paid[seat])throw Error('Your deposit is already verified.');
+ if(Number(await mm.request({method:'eth_chainId'}))!==chain)await mm.request({method:'wallet_switchEthereumChain',params:[{chainId:'0xaa36a7'}]});
+ const {encryptEntry}=await import('./encrypt.js');
+ const encrypted=await encryptEntry(e.parseUnits(String(f.perPlayer),6),f.token,address);
+ const [current]=await mm.request({method:'eth_accounts'});
+ if(!current||e.getAddress(current)!==address||Number(await mm.request({method:'eth_chainId'}))!==chain)throw Error('The active wallet or network changed.');
+ const token=new e.Interface(['function confidentialTransferAndCall(address,bytes32,bytes,bytes)']);
+ const data=token.encodeFunctionData('confidentialTransferAndCall',[match,encrypted.encryptedValues[0],encrypted.inputProof,e.hexlify(Uint8Array.of(seat))]);
+ depositHash=await mm.request({method:'eth_sendTransaction',params:[{from:address,to:f.token,data}]});
 }
 function zoomControls(){
  return '<div class="map-zoom" role="group" aria-label="Map zoom">'+
@@ -339,45 +395,52 @@ function changeZoom(action){
 function restoreMapScroll(){
  const viewport=$('map-viewport');
  if(!viewport||!zoomLevel)return;
- if(zoomAnchor){
+ const bounds=viewport.getBoundingClientRect();
+ if(zoomTarget!==null){
+  const tile=viewport.querySelector('[data-k="cell:'+zoomTarget+'"] > polygon');
+  if(tile){
+   const selected=tile.getBoundingClientRect();
+   mapScroll={left:viewport.scrollLeft+selected.left+selected.width/2-bounds.left-viewport.clientWidth/2,
+    top:viewport.scrollTop+selected.top+selected.height/2-bounds.top-viewport.clientHeight/2};
+  }
+  zoomTarget=null;
+ }else if(zoomAnchor){
   const svg=viewport.querySelector('svg');
-  mapScroll={left:svg.clientWidth*zoomAnchor.x-viewport.clientWidth/2,
-   top:svg.clientHeight*zoomAnchor.y-viewport.clientHeight/2};
+  const svgRect=svg.getBoundingClientRect();
+  mapScroll={left:viewport.scrollLeft+svgRect.left-bounds.left+svg.clientWidth*zoomAnchor.x-viewport.clientWidth/2,
+   top:viewport.scrollTop+svgRect.top-bounds.top+svg.clientHeight*zoomAnchor.y-viewport.clientHeight/2};
   zoomAnchor=null;
  }
  viewport.scrollLeft=mapScroll.left;
  viewport.scrollTop=mapScroll.top;
 }
 function suggest(){
- const f=pickFrame();parts={};mode=0;
+ const f=pickFrame();clearOrder();
  if(!f)return;
  if(!mine()||!g.canAct){sel=f.move?.target??m.homes[0];return}
  const v=f.private;
  const source=m.homes[g.seat];
- if(openingPair().length){select(openingPair()[0]);return}
+ if(openingPair().length){sel=openingPair()[0];return}
  const origins=[source,...Object.keys(v.balances).map(Number)];
  for(const i of origins){
   if(!(v.balances[i]>1))continue;
   const j=m.links[i].find(x=>x>=0&&f.owners[x]!==g.seat);
-  if(j!==undefined){select(j);return}
+  if(j!==undefined){sel=j;return}
  }
  sel=source
-}
-function select(i){
- sel=i;parts={};mode=0;
- const f=pickFrame();if(!acting()||!f)return;
- if(f.owners[i]!==g.seat)for(const j of m.links[i])if(f.private.balances[j]>1)parts[j]=f.private.balances[j]-1;
 }
 let lastFrame='',reading=false,serial=0;
 function render(){
  if(mapDrag?.active){renderAfterDrag=true;return}
  if(g?.cancelled){
-  root.innerHTML='<section class="welcome"><div><div class="tag">SEPOLIA · CANCELLED</div><h1>Balance returned</h1><p>The remaining cZAMAMock balance was returned to sponsor '+short(g.refundTo)+'.</p>'+scan(g.hash,'Cancellation transaction','tx')+'</div><a href="/'+role+'">Back to matches</a></section>';
+  const refunds=g.refunds?'<ul>'+g.refunds.map((row,seat)=>'<li>'+g.names[seat]+' · '+amount(row.paid)+' cZAMAMock · '+scan(row.hash,'Refund receipt','tx')+'</li>').join('')+'</ul>':
+   '<p>The remaining cZAMAMock balance was returned to sponsor '+short(g.refundTo)+'.</p>';
+  root.innerHTML='<section class="welcome"><div><div class="tag">SEPOLIA · CANCELLED</div><h1>Balance returned</h1>'+refunds+scan(g.hash,'Cancellation transaction','tx')+'</div><a href="/'+role+'">Back to matches</a></section>';
   return;
  }
  if(!g||!m)return;
  const oldViewport=$('map-viewport');
- if(oldViewport?.classList.contains('zoomed')&&zoomLevel&&!zoomAnchor){
+ if(oldViewport?.classList.contains('zoomed')&&zoomLevel&&!zoomAnchor&&zoomTarget===null){
   mapScroll={left:oldViewport.scrollLeft,top:oldViewport.scrollTop};
  }
  const opened=$('cancelBox')?.open;
@@ -388,6 +451,12 @@ function render(){
   (root.querySelector('aside')||root.querySelector('.card>div:last-child')||root).insertAdjacentHTML('beforeend',cancelControls());
   if(opened&&$('cancelBox'))$('cancelBox').open=true;
  }
+}
+function clearOrder(){
+ orderKind=0;parts={};
+}
+function resetZoom(){
+ zoomLevel=0;mapScroll={left:0,top:0};zoomAnchor=null;zoomTarget=null;
 }
 function clocks(){document.querySelectorAll('[data-clock]').forEach(x=>x.textContent=duration(Math.max(0,Date.now()-Number(x.dataset.clock))))}
 function show(msg){$('toast').hidden=!msg;$('toast').textContent=msg;}
@@ -411,15 +480,16 @@ async function refresh(force=false){
   const previous=online;online=true;
   if(fresh.cancelled){forget();g=fresh;render();return}
   const key=[fresh.seat,fresh.stage,fresh.pause,fresh.canAct,fresh.frames.length,fresh.accounts.length,fresh.receipts.length,
-   JSON.stringify(fresh.cancellation),JSON.stringify(fresh.pendingOrder),JSON.stringify(fresh.publicOrder),JSON.stringify(fresh.finish)].join();
+   JSON.stringify(fresh.cancellation),JSON.stringify(fresh.pendingOrder),JSON.stringify(fresh.publicOrder),JSON.stringify(fresh.finish),JSON.stringify(fresh.funding)].join();
   recordFeedback(g,fresh);
   const justFinished=(fresh.finish||fresh.complete)&&!(g?.finish||g?.complete);
+  if(orderKind&&(justFinished||fresh.seat!==g.seat||fresh.frames.at(-1)?.step!==g.frames.at(-1)?.step))clearOrder();
   if(justFinished)screen='results';
   g=fresh;names=g.names;m=boardFor(g.config);plan=seedPlan(m);batches=plan.length;
   if(draftOrder&&pickFrame()?.step!==draftOrder.step)draftOrder=null;
   if(force||!previous||last!==key){
    const fkey=g.seat+'-'+g.frames.length+'-'+g.canAct;
-   if(lastFrame!==fkey){lastFrame=fkey;suggest()}
+   if(lastFrame!==fkey){lastFrame=fkey;if(!focused)suggest()}
    last=key;render();
    if(justFinished)scrollTo(0,0);
   }
@@ -437,7 +507,7 @@ function provider(){
  if(!mm?.isMetaMask)throw Error('Open this page in the Chrome profile with MetaMask.');
  if(mm!==activeMM){
   activeMM=mm;
-  const reset=()=>{forget();screen='home';last='';render();void refresh(true)};
+  const reset=()=>{forget();screen=g?.funding&&!g.frames.length?'game':'home';last='';render();void refresh(true)};
   mm.on?.('accountsChanged',reset);mm.on?.('chainChanged',reset);
  }
  return mm;
@@ -536,12 +606,16 @@ async function task(t,fn){
 }
 root.addEventListener('click',ev=>{
  if(Date.now()<suppressMapClickUntil&&ev.target.closest('#map-viewport'))return;
- const el=ev.target.closest('[data-k]');if(!el||el.disabled)return;
+ const el=ev.target.closest('[data-k]');if(!el||el.disabled||el.getAttribute('aria-disabled')==='true')return;
  const [k,v,w]=el.dataset.k.split(':');
  if(k==='login')return task('Confirm in MetaMask',loginWallet);
+ if(k==='deposit'&&!jury)return task('Confirm deposit in MetaMask',deposit);
  if(k==='cancelMatch'&&g.cancellation&&!jury)return task('Confirm cancellation in MetaMask',signCancel);
  if(k==='logout'){forget();screen='home';lastFrame='';void refresh(true)}
- if(k==='act'&&acting())return task('Preparing order',()=>act(Number(v)));
+ if(k==='act'&&acting()){
+  const kind=Number(v);
+  return task('Preparing order',async()=>{await act(kind);clearOrder()});
+ }
  if(k==='home'){location.assign('/'+role);return}
  if(k==='game'){screen=k;scrollTo(0,0)}
  if(k==='results'&&g.complete){screen=k;scrollTo(0,0)}
@@ -553,12 +627,22 @@ root.addEventListener('click',ev=>{
   else control?.focus({preventScroll:true});
   return;
  }
- if(k==='cell')select(Number(v));
- if(k==='mode'){mode=Number(v);parts={}}
+ if(k==='map-overview'){focused=false;clearOrder();resetZoom()}
+ if(k==='cancel-order')clearOrder();
+ if(k==='choose-order'&&availableOrders(pickFrame(),view()).includes(Number(v))){
+  clearOrder();orderKind=Number(v);render();
+  $('order-heading')?.focus({preventScroll:true});
+  if(innerWidth<851)$('order-controls')?.scrollIntoView({block:'start'});
+  return;
+ }
+ if(k==='cell'){
+  sel=Number(v);clearOrder();focused=true;
+  zoomLevel=Math.max(2,zoomLevel);zoomAnchor=null;zoomTarget=sel;
+ }
  if(k==='adjust')parts[v]=Number(w);
  if(k==='back'||k==='next')replay=Math.max(0,Math.min(g.frames.length-1,pickFrame().step+(k==='back'?-1:1)));
  render();
- if(k==='cell'&&innerWidth<851)document.querySelector('aside')?.scrollIntoView({block:'start'});
+ if(k==='cell'&&ev.detail===0)root.querySelector('[data-k="cell:'+sel+'"]')?.focus({preventScroll:true});
 });
 root.addEventListener('pointerdown',ev=>{
  const viewport=ev.target.closest('.map-viewport.zoomed');
@@ -589,7 +673,11 @@ function stopMapDrag(ev){
 }
 window.addEventListener('pointerup',stopMapDrag);
 window.addEventListener('pointercancel',stopMapDrag);
-root.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('g[data-k]'))ev.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))});
+root.addEventListener('keydown',ev=>{
+ if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('g[data-k]')){
+  ev.preventDefault();ev.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+ }
+});
 root.addEventListener('change',ev=>{if(ev.target.id==='pov'){as=+ev.target.value;render()}});
 $('toast').onclick=()=>show('');
 await refresh(true);

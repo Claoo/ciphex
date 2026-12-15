@@ -8,7 +8,7 @@ Claim systems to assemble XKey and decode X. A duplicate XKey fragment from a ne
 - [Completed Crux replay and results](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-6f3f71017251570b078a4dba)
 - [Crux's final result transaction](https://sepolia.etherscan.io/tx/0x04a93ebc067aaece76b79f62be983763ee9e2365f09efc7c8f08069482c5a898)
 
-The public preview above demonstrates the preceding Ranked v4 deployment. The v5 rules in this repository have been tested locally with mock FHE.
+The hosted preview runs Ranked v4 for sponsored matches and Ranked v6 for Player-funded matches. Select a system to center the board and view its available actions. Attack targets an opposing or neutral system, Transfer moves troops from your neighboring systems, and Reinforce draws from your reserve.
 
 ## Run the app
 
@@ -40,6 +40,16 @@ To start a new match, use a dedicated Sepolia sponsor funded with test ETH and a
 3. Use `docker compose -f compose.yaml -f compose.sepolia.yaml up --build`. In Player, connect an organizer wallet to create a lobby, invite the other humans and sign the start terms. The first signed start includes any required contract deployments under the displayed gas cap.
 
 The server validates the chain ID, the wrapper's underlying asset and conversion rate, and the funded amount in the confirmed transfer. The sponsor signs deployment, play, publication and settlement transactions. Its backing balance and reserved gas limit how many matches can start.
+
+### Player-funded matches
+
+Select **Player-funded** when creating the lobby. A 30-round seat costs 32.5 cZAMAMock: 15 for the initial troops and reserve, 15 for the prize pool and 2.5 for the game fee. The sponsor funds NPC seats, neutral garrisons and move gas. Each human signs their own confidential escrow deposit and pays its Sepolia transaction gas. Use the same test wrapper as the game and shield backing tokens to your registered wallet before depositing.
+
+The arena accepts the exact entry amount once from each registered player. It verifies all human deposits before opening the map. A human winner receives the prize pool. An NPC victory or a finish without a winner returns each human's own prize contribution. Withdrawals with a complete Safe Retreat Code pay immediately. Before play, cancelled entries are refunded. After play starts, a unanimous cancellation sets each refund's cap to the original deposit minus any withdrawal already paid. An insufficient balance is shared in proportion to those caps, rounded down to the wrapper's smallest unit. Incomplete funding can expire after one hour.
+
+### Game Credits on Sepolia
+
+Open **Game Credits** in Player and enter a credit amount. **Shield and get credits** converts ZAMAMock to cZAMAMock 1:1, directly into your connected wallet. MetaMask requests an exact ERC-20 approval if needed, followed by the wrapper transaction. The conversion and any approval use SepETH for gas. The [Zama Sepolia mock pair](https://github.com/zama-ai/protocol-registry/blob/main/testnet.md#mock-tokens) also exposes **Claim test ZAMAMock** when the deployment is configured with that pair. For a custom test asset, use the test asset issuer to fund wallets. Credit receipts can be checked in the game and on a Sepolia explorer.
 
 ## Code and confidentiality
 

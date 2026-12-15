@@ -53,10 +53,23 @@ export function splitOpening(value){
  return value<=4?value:value+1;
 }
 
-export const isOpening=config=>[2,3,4,5].includes(config.version);
+export const isOpening=config=>[2,3,4,5,6].includes(config.version);
+export const playerFunded=config=>config.version===6||config.funding==='players';
+export function capitalOrder(config){
+ const n=config.humans+config.npcs;
+ const order=config.capitals??Array.from({length:n},(_,i)=>i);
+ if(!Array.isArray(order)||order.length!==n||new Set(order).size!==n||
+    order.some(i=>!Number.isInteger(i)||i<0||i>=n))throw Error('Invalid capital positions');
+ return order;
+}
+export function fundingFor(config){
+ const economy=economyFor(config);
+ const perPlayer=playerFunded(config)?economy.entry:0;
+ return {perPlayer,sponsored:economy.stake-perPlayer*config.humans};
+}
 export function economyFor(config){
  const n=config.humans+config.npcs;
- if(config.version===4||config.version===5)return prizeCost(n,config.rounds);
+ if(config.version>=4||playerFunded(config))return prizeCost(n,config.rounds);
  if(config.version===3)return neutralCost(n,config.rounds);
  return isOpening(config)?openingCost(n,config.rounds):cost(n,config.rounds);
 }
@@ -64,8 +77,13 @@ export function boardFor(config){
  const n=config.humans+config.npcs;
  if(!isOpening(config))return layout(n);
  if(!Number.isInteger(config.seed)||config.seed<0||config.seed>0xffffffff)throw Error('Missing layout seed');
- const m=openingLayout(n,random(config.seed),config.version>=3);
- return config.version===5?{...m,retreatRequired:true}:m;
+ let m=openingLayout(n,random(config.seed),config.version>=3);
+ if(config.capitals){
+  const homes=capitalOrder(config).map(i=>m.homes[i]);
+  const owners=new Map(homes.map((cell,seat)=>[cell,seat]));
+  m={...m,homes,initial:m.cells.map((_,i)=>owners.get(i)??n)};
+ }
+ return config.version>=5?{...m,retreatRequired:true}:m;
 }
 // A neutral that has changed hands may retain an arbitrary garrison.
 export function neutralLimit(m,frames,step,i){

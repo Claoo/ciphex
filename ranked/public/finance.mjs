@@ -20,12 +20,13 @@ export function finalStandings(economy,frame,seatCount,settlement){
   const award=settlement?.payouts?.[seat];
   const recovery=award?.protected??0;
   const prize=award?.prize??0;
+  const stakeRefund=award?.stakeRefund??0;
   // The closing position and terminal recovery can represent the same troops.
-  const total=position==null?null:Math.round((Math.max(position,recovery)+earlier+prize)*scale)/scale;
+  const total=position==null?null:Math.round((Math.max(position,recovery)+earlier+prize+stakeRefund)*scale)/scale;
   const profit=total==null?null:Math.round((total-invested)*scale)/scale;
   const paid=earlier==null?null:Math.round((earlier+(award?.paid??0))*scale)/scale;
   const status=seat===frame.winner?'Winner':view?.paid!=null?'Withdrew':alive?'Finished':'Eliminated';
-  return {seat,invested,position,earlier,recovery,prize,total,profit,paid,status,award};
+  return {seat,invested,position,earlier,recovery,prize,stakeRefund,total,profit,paid,status,award};
  }).sort((a,b)=>(b.total??-1)-(a.total??-1)||a.seat-b.seat);
  let place=null,previous=null;
  return seats.map((seat,index)=>{

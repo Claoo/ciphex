@@ -21,3 +21,9 @@ header,.spread,.options,.invite,.seat{flex-wrap:wrap}
 .solo p{max-width:595px;margin:7px 0}.solo h2{margin-bottom:6px}.solo small{display:block;font-size:12px;margin-top:8px}.solo>div:last-child{text-align:center}.solo button{width:100%}.solo .sub{color:#8edbca}
 @media(max-width:850px){.solo{grid-template-columns:100px 1fr;padding:16px;gap:14px}.solo>div:last-child{grid-column:1/-1}.solo .preview{height:92px}.solo h2{font-size:21px}}
 @media(max-width:520px){.solo{grid-template-columns:1fr;position:relative}.solo .preview{position:absolute;top:10px;right:10px;width:75px;height:70px}.solo h2{padding-right:70px}.solo p{font-size:14px}}
+.credits label { display: block; margin-bottom: 6px; }
+.credits input { width: min(100%, 15rem); box-sizing: border-box; }
+.credits #credit-notice { min-height: 1.4em; }
+.capital-option { cursor: pointer; }
+.capital-option:hover polygon, .capital-option:focus-visible polygon { stroke: #ffe174; stroke-width: .14; }
+.capital-option:focus-visible { outline: none; }

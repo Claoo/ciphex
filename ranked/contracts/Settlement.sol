@@ -11,6 +11,10 @@ library Settlement {
     // The factory pins seat accounts. Human owners must consent in seat order.
     // The sponsor operates bot-only matches. No wallet session can vote.
     function cancel(address[] storage seats,IMatchCredit token,uint64 deadline,bytes calldata signatures) public {
+        verifyCancellation(seats,deadline,signatures);
+        release(token,msg.sender);
+    }
+    function verifyCancellation(address[] storage seats,uint64 deadline,bytes calldata signatures) public view {
         require(block.timestamp<=deadline);
         bytes32 domain=keccak256(abi.encode(
             keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
@@ -26,7 +30,6 @@ library Settlement {
             cursor+=65;
         }
         require(cursor==signatures.length);
-        release(token,msg.sender);
     }
     function configure(RankBoard.Board storage b,RankSecrets.Map storage puzzle,address[] calldata readers,address spectator,bytes calldata coords,bytes calldata bases,uint8 rounds) public returns(uint64){
         FHE.setCoprocessor(ZamaConfig.getEthereumCoprocessorConfig());
