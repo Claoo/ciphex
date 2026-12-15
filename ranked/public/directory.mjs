@@ -214,7 +214,7 @@ function creator(){
  (humans?'<h3>Funding</h3>'+opts('funding',[['sponsor','Sponsored'],['players','Player-funded']],funding):'')+
  '</section><section><div class="tag">'+m.cells.length+' systems · '+size+' seats</div><h2>'+m.name+'</h2><p>Capital 10 · Reserve '+openingReserve(rounds)+' · Neutrals start with 0–2 troops</p><p>A repelled attack adds one troop to the target. Systems that revert to neutral on elimination keep their troops.</p>'+
  '<h2>'+cash(fee.prizePool)+' <small>cZAMAMock prize pool</small></h2>'+
- '<p>Per sponsored seat · '+cash(fee.territory)+' troops and reserve · '+cash(fee.prize)+' prize contribution · '+cash(fee.fee)+' game fee.</p>'+
+ '<p>Per '+(humans&&funding==='players'?'player-funded':'sponsored')+' seat · '+cash(fee.territory)+' troops and reserve · '+cash(fee.prize)+' prize contribution · '+cash(fee.fee)+' game fee.</p>'+
  '<p>'+(humans&&funding==='players'?'Each human deposits '+cash(fee.entry)+' cZAMAMock on Sepolia. The sponsor covers NPCs, neutral systems and move gas.':
  'The sponsor covers '+cash(fee.stake)+' cZAMAMock and gas.')+' Connect MetaMask to register your payout address on Sepolia.</p>'+
  button('create',data.actor?'Create lobby':'Connect and create lobby','cta')+'</section></div>'

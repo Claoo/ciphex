@@ -1,14 +1,21 @@
 # cipheX
 
+> This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
 cipheX is a turn-based hex strategy game for two to eight human or NPC players on Sepolia. The board and ownership are public. Troop counts, XKey fragments, X fragments and Safe Retreat Code progress remain encrypted on-chain during play.
 
-Claim systems to assemble XKey and decode X. A duplicate XKey fragment from a newly captured system fills a missing Safe Retreat Code piece. Victory requires both the correct X and the completed code. At settlement, the code protects eligible human players' remaining troops and reserve. The first confirmed winning publication opens the results screen while payouts and the replay are still being prepared.
+In v5 and v6, claim systems to assemble XKey and decode X. A duplicate XKey fragment from a newly captured system fills a missing Safe Retreat Code piece. Victory requires both the correct X and the completed code. At settlement, the code protects eligible human players' remaining troops and reserve. The first confirmed winning publication opens the results screen while payouts and the replay are still being prepared.
 
+## Review a completed game without a wallet
+
+Open a Jury link, choose the replay, then switch between the player and observer views. Compare the information each player had before a contested move with the outcome recorded on Sepolia. The host reconstructs the earlier observer balances from the final board and recorded player views.
+
+- [Orion v6 replay and results](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-61bfae2cbdb3f5837f51f5aa) · [Final move on Sepolia](https://sepolia.etherscan.io/tx/0xcc2ac1e98057b0ad2881ddbac4e5830642906aaaf71848548b32879d1f9d99f1)
 - [Player preview](https://delight-planet-pal-embedded.trycloudflare.com/player)
-- [Completed Crux replay and results](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-6f3f71017251570b078a4dba)
+- [Completed Crux v4 replay and results](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-6f3f71017251570b078a4dba)
 - [Crux's final result transaction](https://sepolia.etherscan.io/tx/0x04a93ebc067aaece76b79f62be983763ee9e2365f09efc7c8f08069482c5a898)
 
-The hosted preview runs Ranked v4 for sponsored matches and Ranked v6 for Player-funded matches. Select a system to center the board and view its available actions. Attack targets an opposing or neutral system, Transfer moves troops from your neighboring systems, and Reinforce draws from your reserve.
+The hosted preview uses v4 for sponsored games and v6 for player-funded games. This standalone source creates v5 sponsored games and v6 player-funded games. The v4 replay uses the earlier victory rule without the Safe Retreat Code requirement. Only configured organizers can create and start rooms. Guests can join an available seat or use an invitation. The hosted demo uses a temporary URL. Select a system to center the board and view its available actions. Attack targets an opposing or neutral system, Transfer moves troops from your neighboring systems, and Reinforce draws from your reserve.
 
 ## Run the app
 
@@ -25,9 +32,12 @@ Open [Player](http://127.0.0.1:18869/player) or [Jury](http://127.0.0.1:18869/ju
 ```sh
 docker build --target tests -t ciphex-tests .
 docker run --rm --network none ciphex-tests npx --no-install hardhat --config hardhat.config.cjs test --no-compile
+docker run --rm --network none ciphex-tests node --test "*.test.mjs"
 docker build -t ciphex .
 docker run --rm --network none --tmpfs /matches:mode=1777 --tmpfs /secrets:mode=1777 -e ISOLATED_LOBBY_TEST=1 ciphex check-lobby.mjs
 ```
+
+To exercise the publication and withdrawal recovery scripts, replace the final command's script name with `--experimental-test-module-mocks check-publication-recovery.mjs` or `--experimental-test-module-mocks check-withdrawal-recovery.mjs`. Keep the temporary volumes and network isolation.
 
 The first build fetches pinned npm packages and the Solidity compiler. The test runs have no network access. The contract suite exercises encrypted order binding, all seat splits, duplicate handling, victory requirements and terminal payouts. The lobby test uses disposable signers and intercepts the transaction queue.
 
@@ -61,6 +71,6 @@ Open **Game Credits** in Player and enter a credit amount. **Shield and get cred
 | [Ranked API](ranked/server.mjs) | Runs NPCs, invokes Zama decryption for permitted views and public results, and publishes replay progress after a finish. |
 | [Treasury](arena/treasury.mjs) | Serializes shared funding, journals Sepolia sends and enforces the gas budget. |
 
-Routes and acting identities are public metadata. The host manages the NPCs and reader wallets and can access the views assigned to those readers. The public Jury view reveals individual views and hidden map state only after the match is complete. Stakes and prizes are sponsored test credits. The token is an ERC-7984 test wrapper over a mock asset.
+Routes and acting identities are public metadata. The host manages the NPCs and reader wallets and can access the views assigned to those readers. The public Jury view reveals individual views and hidden map state only after the match is complete. Sponsored games use sponsor credits. In v6 each human pays the listed entry in test credits and pays Sepolia gas for their own deposit. At cancellation after opening, the pool balance and earlier withdrawal amounts are publicly decrypted to calculate refunds. Completed match replays and payouts are public. The token is an ERC-7984 test wrapper over a mock asset.
 
 The Solidity toolchain lockfile is derived from Zama's FHEVM Hardhat template. See its [license](LICENSES/Zama-Hardhat-template.txt).

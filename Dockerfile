@@ -12,7 +12,7 @@ COPY --chown=node:node ranked/hardhat.config.cjs ./
 COPY --chown=node:node ranked/contracts ./contracts/
 RUN npx --no-install hardhat --config hardhat.config.cjs compile
 COPY --chown=node:node ranked ./
-COPY --chown=node:node arena/capacity.mjs ../arena/
+COPY --chown=node:node arena/capacity.mjs arena/funding.mjs ../arena/
 
 FROM base AS browser
 WORKDIR /runner

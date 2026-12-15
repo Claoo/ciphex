@@ -90,7 +90,7 @@ export function startMessage(r,wei,nonce){
  const {name,stake,territory,prize,fee,prizePool,perPlayer,sponsored}=lookup(r.config);
  const ownFunds=playerFunded(r.config);
  const ranked=r.config.version>=4
-  ?['Ranked v'+r.config.version+' / sponsored payouts / neutrals start with 0–2 troops',
+  ?['Ranked v'+r.config.version+(ownFunds?' / player-funded entry':' / sponsored payouts')+' / neutrals start with 0–2 troops',
     ...(r.config.version>=5?['Win by decoding X and completing the Safe Retreat Code.',
       'A newly found duplicate XKey fragment fills one missing Safe Retreat Code piece.']:[]),
     'Per seat: '+territory+' position / '+prize+' prize / '+fee+' game fee in cZAMAMock',

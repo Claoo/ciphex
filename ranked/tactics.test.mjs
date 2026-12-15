@@ -28,6 +28,33 @@ test('withdrawing a human clears lower bounds on their abandoned systems',()=>{
  assert.equal(memory[src],0);
 });
 
+test('a repelled attack debits only the first source and keeps all other known floors',()=>{
+ const [first,second,target,untouched]=[0,1,2,3],memory={[first]:11,[second]:7,[target]:4,[untouched]:6};
+ const repelled={kind:1,target,sources:[first,second],seat:1,result:1};
+ observe(memory,m,m.initial,0,{...repelled,result:0});
+ assert.deepEqual(memory,{[first]:11,[second]:7,[target]:4,[untouched]:6});
+ observe(memory,m,m.initial,0,repelled);
+ assert.deepEqual(memory,{[first]:10,[second]:7,[target]:5,[untouched]:6});
+ const alone={[first]:1};
+ observe(alone,m,m.initial,0,repelled);
+ assert.deepEqual(alone,{[first]:1});
+});
+
+test('a failed counterattack does not enable a retry until enough troops can be sent',()=>{
+ const map={n:2,cells:[0,1],initial:[0,1],homes:[0,1],labels:['J7','J6'],
+  links:[[-1,1,-1,-1,-1,-1],[-1,-1,-1,-1,0,-1]]};
+ const memory={},[own,target]=[0,1];
+ const publicDefence=defence(map,map.initial,target);
+ observe(memory,map,map.initial,own,{kind:1,seat:own,result:1,target,sources:[own]},10+publicDefence);
+ assert.equal(memory[target],11);
+ observe(memory,map,map.initial,own,{kind:1,seat:target,result:1,target:own,sources:[target]});
+ assert.equal(memory[target],10);
+ const attack=troops=>tactical(map,map.initial,own,{balances:{[own]:troops},reserve:0,types:0,found:{}},
+  memory,1,{defendCapital:false}).order;
+ assert.equal(attack(11+publicDefence).kind,0);
+ assert.deepEqual(attack(12+publicDefence),{kind:1,target,parts:[[own,11+publicDefence]],amount:11+publicDefence});
+});
+
 test('public occupancy and private view are sufficient for identical decisions',()=>{
  for(let n=2;n<=8;n++){
   const map=layout(n);

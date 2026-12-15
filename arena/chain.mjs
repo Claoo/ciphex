@@ -5,6 +5,7 @@ import { createConfig, memoryStorage, ZamaSDK } from '@zama-fhe/sdk';
 import { EthersProvider } from '@zama-fhe/sdk/ethers';
 import { sepolia } from '@zama-fhe/sdk/chains';
 import { node } from '@zama-fhe/sdk/node';
+import { estimateForLabel } from './funding.mjs';
 import { chainId, rpcUrl } from './session.mjs';
 
 export const EVIDENCE = process.env.SOLO_EVIDENCE ?? '/evidence';
@@ -136,7 +137,7 @@ export async function signerQueue(provider, {
       const { nonce: expectedNonce, ...request } = transaction;
       const call = { ...request, from: wallet.address, value: 0n };
       const [estimate, fees, balance, remote] = await Promise.all([
-        provider.estimateGas(call), provider.getFeeData(),
+        estimateForLabel(provider,call,label,journal.receipts), provider.getFeeData(),
         provider.getBalance(wallet.address), provider.send('eth_getTransactionCount', [wallet.address, 'pending']).then(Number),
       ]);
       const nonce=pending.length ? pending.at(-1).preflight.nonce+1 : remote;

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {ethers as e} from 'ethers';
 import {payer,mock,wrap,verifyPayment,bankPath} from '../arena/treasury.mjs';
 import {readRecord,writeRecord,newProvider} from '../arena/chain.mjs';
+import {checkFundingTurn} from '../arena/funding.mjs';
 import {outstanding,projection} from '../arena/capacity.mjs';
 import {makeClient} from '../dist/client.js';
 import {decide,label} from './public/rules.mjs';
@@ -104,7 +105,7 @@ async function execute({entry:job,req,provider,ledger,asset,wrapper}){
  if(req.op==='fund'){
   assert.equal(req.target,s.match);
   if(!ledger.recorded(id+':shield')){
-   assert(!outstanding(ledger.receipts()).some(x=>x!==id));
+   checkFundingTurn(outstanding(ledger.receipts()),id);
    if(!ledger.recorded(id+':approve')){
     assert(await asset.balanceOf(payer)>=amount);assert.equal(await asset.allowance(payer,wrap),0n);
     await ledger.invoke(id+':approve',asset,'approve',[wrap,amount]);

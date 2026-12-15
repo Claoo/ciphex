@@ -72,10 +72,10 @@ function nav(){
 }
 const login=()=>btn(busy||'Authorize game session in MetaMask','login','cta',!!busy||!online||!g.match||g.accounts.length!==m.n);
 function home(){
- return nav()+'<section class="welcome"><div><div class="tag">GAME WALLET · ZAMA</div><h1>'+(mine()?'Hello, '+names[g.seat]+'!':'Join the match')+'</h1><p>'+(mine()?short(g.users[g.seat])+' · '+scan(g.accounts[g.seat],'Game Account'):'Use the Chrome profile with the wallet registered for this match.')+'</p></div>'+(mine()?'<div class="metrics">'+stat(g.economy.stake,'cZAMAMock fund')+stat(g.economy.entry,'Sponsored seat')+stat('0','SepETH from your wallet')+'</div>':login())+'</section>'+
+ return nav()+'<section class="welcome"><div><div class="tag">GAME WALLET · ZAMA</div><h1>'+(mine()?'Hello, '+names[g.seat]+'!':'Join the match')+'</h1><p>'+(mine()?short(g.users[g.seat])+' · '+scan(g.accounts[g.seat],'Game Account'):'Use the Chrome profile with the wallet registered for this match.')+'</p></div>'+(mine()?'<div class="metrics">'+stat(g.economy.stake,'cZAMAMock fund')+stat(g.economy.entry,g.funding?'Player entry':'Sponsored seat')+stat(g.funding?'Player':'Sponsor','Deposit gas payer')+'</div>':login())+'</section>'+
  '<div class="spread"><h2>My matches</h2><a href="/jury" target="_blank">Open spectator view ↗</a></div>'+
  '<section class="card"><div class="mini">'+mapSvg(true)+'</div><div><div class="tag">RANKED · '+g.config.humans+' HUMAN PLAYERS + '+g.config.npcs+' NPC</div><h1>'+m.name+'</h1><p>'+m.cells.length+' systems · '+g.config.rounds+' rounds · '+m.n+' seats</p><p class="status">'+(!g.frames.length?stage():g.complete?'Match ended':g.canAct?'Your turn':g.stage==='input'?names[turn()]+' to move':stage())+'</p>'+btn(g.complete?'Open replay':mine()?'Continue match':'View public map','game','cta')+'</div></section>'+
- '<p class="muted">Sepolia test match. The sponsor covers the stake and gas. Your game session only authorizes orders for this match. The host manages the Zama readers.</p>'+ledger()
+ '<p class="muted">Sepolia test match. '+(g.funding?'Each human pays the entry and deposit gas. The sponsor pays move gas.':'The sponsor covers the stake and gas.')+' Your game session only authorizes orders for this match. The host manages the Zama readers.</p>'+ledger()
 }
 function mapSvg(mini=false){
  const f=pickFrame(),owners=f?.owners||m.initial,v=view(),pt=m.cells.map(([q,r])=>[Math.sqrt(3)*(q+r/2),1.5*r]);

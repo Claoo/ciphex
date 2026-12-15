@@ -24,7 +24,7 @@ function catalogue(m){
 }
 
 // If a legal attack failed, troops >= attack - public defence before the donation.
-// An outgoing order or change of hands can invalidate this lower bound.
+// Hidden debits can invalidate a lower bound. A repelled attack has a public debit.
 export function observe(memory,m,before,seat,move,ownAmount){
  if(m.independent&&move){
   // Public donations shift the initial distribution. Former player territory
@@ -44,8 +44,14 @@ export function observe(memory,m,before,seat,move,ownAmount){
  }
  if(!move||!(move.result&1)||move.kind<1||move.kind>3)return;
  const j=move.target;
- for(const i of move.sources)delete memory[i];
- if(move.kind!==1||move.result&2){delete memory[j];return}
+ if(move.kind!==1||move.result&2){
+  for(const i of move.sources)delete memory[i];
+  delete memory[j];
+  return;
+ }
+ // RankCombat charges one troop to the first source only on a valid repel.
+ const first=move.sources[0];
+ if(Object.hasOwn(memory,first))memory[first]=Math.max(1,memory[first]-1);
  if(seat===move.seat){
   const floor=ownAmount-defence(m,before,j)+1;
   if(!Number.isSafeInteger(floor))throw Error('Missing private attack amount');

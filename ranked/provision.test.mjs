@@ -73,6 +73,7 @@ test('player-funded terms reserve only the sponsor share and pin the full wallet
  assert.equal(room.config.version,6);
  assert.deepEqual(fundingFor(room.config),{perPlayer:32.5,sponsored:110});
  const terms=startMessage(room,'990000000000000','challenge');
+ assert(terms.includes('Ranked v6 / player-funded entry'));
  assert.match(terms,/Each human funds 32.5 cZAMAMock/);
  assert.match(terms,/Sponsor: 110 cZAMAMock/);
  assert.throws(()=>createRoom('owner',{humans:0,npcs:4,rounds:30,visibility:'private',funding:'players'}));
