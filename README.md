@@ -10,6 +10,7 @@ In v5 and v6, claim systems to assemble XKey and decode X. A duplicate XKey frag
 
 Open a Jury link, choose the replay, then switch between the player and observer views. Compare the information each player had before a contested move with the outcome recorded on Sepolia. The host reconstructs the earlier observer balances from the final board and recorded player views.
 
+- [Seven NPC replays on Sepolia](docs/jury-replays.md)
 - [Orion v6 replay and results](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-61bfae2cbdb3f5837f51f5aa) · [Final move on Sepolia](https://sepolia.etherscan.io/tx/0xcc2ac1e98057b0ad2881ddbac4e5830642906aaaf71848548b32879d1f9d99f1)
 - [Player preview](https://delight-planet-pal-embedded.trycloudflare.com/player)
 - [Completed Crux v4 replay and results](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-6f3f71017251570b078a4dba)
