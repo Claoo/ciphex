@@ -1,0 +1,7 @@
+[Unit]
+Description=Encrypted backup of cipheX Ranked v7 persistent state to GCS
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/ciphex/deploy/gcp/backup-state.sh

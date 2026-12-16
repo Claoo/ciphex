@@ -1,0 +1,68 @@
+# Production Google Cloud Compute Engine Compose overlay for cipheX Ranked v7.
+# Use with:
+#   docker compose --env-file /etc/ciphex/.env \
+#     -f /opt/ciphex/compose.yaml \
+#     -f /opt/ciphex/compose.sepolia.yaml \
+#     -f /opt/ciphex/deploy/gcp/compose.gcp.yaml up -d
+services:
+  app:
+    image: ${CIPHEX_IMAGE:?Set CIPHEX_IMAGE to the Artifact Registry image URI}
+    build: !reset null
+    ports: !reset []
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [play]
+    environment:
+      NODE_OPTIONS: ${CIPHEX_NODE_OPTIONS:---max-old-space-size=512}
+    volumes:
+      - /var/lib/ciphex/matches:/matches
+      - /var/lib/ciphex/secrets:/secrets
+    healthcheck:
+      # Use node:http directly because WHATWG fetch() strips the forbidden Host header.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "import('node:http').then(({get})=>{const r=get({hostname:'127.0.0.1',port:8082,path:'/',headers:{host:'127.0.0.1:18869'}},res=>process.exit(res.statusCode===200?0:1));r.on('error',()=>process.exit(1));})",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  preview:
+    image: ${CIPHEX_IMAGE:?Set CIPHEX_IMAGE to the Artifact Registry image URI}
+    entrypoint: ["node", "preview.mjs"]
+    environment:
+      NODE_OPTIONS: --max-old-space-size=64
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - /etc/ciphex/preview-origin:/preview/origin:ro
+
+  caddy:
+    image: ${CADDY_IMAGE:?Set CADDY_IMAGE to the custom Caddy image URI}
+    restart: unless-stopped
+    environment:
+      CIPHEX_DOMAIN: ${CIPHEX_DOMAIN:?Set CIPHEX_DOMAIN to the public HTTPS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/ciphex/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - preview
+
+volumes:
+  caddy_data:
+  caddy_config:

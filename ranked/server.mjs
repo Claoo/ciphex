@@ -932,7 +932,7 @@ export async function start(queue,status,commands){
     res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(value));
    }
    const file=['/','/player','/jury'].includes(path)?'index.html':path.slice(1);
-   assert(/^(index\.html|directory\.mjs|openings\.mjs|game\.mjs|directory\.css|app\.mjs|auth\.mjs|finance\.mjs|credits\.mjs|rules\.mjs|maps\.mjs|style\.css|sw\.js|icon-(192|512)\.png|ethers\.mjs|encrypt\.js|(player|jury)\.webmanifest)$/.test(file));
+   assert(/^(index\.html|landing\.mjs|landing\.css|directory\.mjs|openings\.mjs|game\.mjs|directory\.css|app\.mjs|auth\.mjs|finance\.mjs|credits\.mjs|rules\.mjs|maps\.mjs|style\.css|sw\.js|icon-(192|512)\.png|ethers\.mjs|encrypt\.js|(player|jury)\.webmanifest)$/.test(file));
    const payload=await readFile(new URL('./public/'+file,import.meta.url));
    res.setHeader('Content-Type',types[file.split('.').at(-1)]);res.end(payload);
   }catch{res.writeHead(403);res.end('{}')}

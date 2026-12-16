@@ -1,0 +1,21 @@
+# Exclude VCS, secrets, local media, docs, and local build caches from Cloud Build uploads
+.git/
+.gitignore
+.gitattributes
+.env
+.env.*
+var/
+*.key
+*.pem
+*.log
+*.mp4
+docs/
+LICENSES/
+README.md
+compose*.yaml
+deploy/
+tools/
+node_modules/
+artifacts/
+cache/
+dist/

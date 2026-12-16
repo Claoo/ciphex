@@ -2,7 +2,7 @@
 
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
-[Play on Sepolia](https://delight-planet-pal-embedded.trycloudflare.com/player) · [Watch in Jury](https://delight-planet-pal-embedded.trycloudflare.com/jury) · [Seven NPC replays](docs/jury-replays.md)
+[Open cipheX](https://ciphex-v7.duckdns.org) · [Play on Sepolia](https://ciphex-v7.duckdns.org/player) · [Watch in Jury](https://ciphex-v7.duckdns.org/jury) · [Google Cloud Deployment](docs/google-cloud-deployment.md) · [Seven NPC replays](docs/jury-replays.md)
 
 cipheX is a turn-based hex strategy game for two to eight human or NPC players. The board and ownership are public. Zama's FHEVM keeps troop counts, XKey fragments, X fragments and Safe Retreat Code progress encrypted on Sepolia during play.
 
@@ -16,7 +16,7 @@ Open a completed game in **Jury**, select **Watch replay**, then choose a player
 - [Crux v4](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-6f3f71017251570b078a4dba) shows the earlier victory rule. [Final result on Sepolia](https://sepolia.etherscan.io/tx/0x04a93ebc067aaece76b79f62be983763ee9e2365f09efc7c8f08069482c5a898)
 - [Orion v6](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-61bfae2cbdb3f5837f51f5aa) shows the Safe Retreat Code rule also used in v7. [Final move on Sepolia](https://sepolia.etherscan.io/tx/0xcc2ac1e98057b0ad2881ddbac4e5830642906aaaf71848548b32879d1f9d99f1)
 
-The hosted preview uses a temporary URL. Existing rooms, active games and replays keep their original version. The directory shows that version beside each match.
+The live Ranked v7 server is hosted on Google Cloud at [ciphex-v7.duckdns.org](https://ciphex-v7.duckdns.org) and starts clean on v7; completed matches appear automatically in **Jury**. The historical v4 and v6 links above document earlier deployments.
 
 ## Choose a match
 
@@ -61,11 +61,11 @@ The organizer or Game Maker signs the funding terms for each new match. The fact
 
 | Hosted contract | Address | Deployment |
 | --- | --- | --- |
-| RankArenaV7 implementation | [`0x6fCAab55016349039022A566045B6ae4Aef21EC2`](https://sepolia.etherscan.io/address/0x6fCAab55016349039022A566045B6ae4Aef21EC2) | [Block 12344736](https://sepolia.etherscan.io/tx/0x443d78b065c2e4a61751a6360a5e714f1dc8d4af34a6810da00664ba714044b5) |
-| GameFactory | [`0xA6396C0B8465DcF230d65d10EB33BC6912fd16eD`](https://sepolia.etherscan.io/address/0xA6396C0B8465DcF230d65d10EB33BC6912fd16eD) | [Block 12344737](https://sepolia.etherscan.io/tx/0xaea15efa450a7c2f4d8135f8fed5d9ffcf3770c2af1f700394739dddd29715e1) |
-| LinkCredits | [`0x5dc581947f48fC17e611356EeE1c809bBeF5bAFe`](https://sepolia.etherscan.io/address/0x5dc581947f48fC17e611356EeE1c809bBeF5bAFe) | [Block 12345529](https://sepolia.etherscan.io/tx/0x53b5d015268b144231bbde2f89a0d99a3cf8eceb882df554206ffd6c75b15f54) |
+| RankArenaV7 implementation | [`0xf5FF663dB8bcD6F6613462173679b406b98e8de5`](https://sepolia.etherscan.io/address/0xf5FF663dB8bcD6F6613462173679b406b98e8de5) | [Block 12352131](https://sepolia.etherscan.io/tx/0xf9ab7d0db916cc33f4d1febfc0d3080af5b228881df09994c02f1d1bd2160095) |
+| GameFactory | [`0xbcEF794e1F3993e6c2f8FEe8C65954A1d28dF7A2`](https://sepolia.etherscan.io/address/0xbcEF794e1F3993e6c2f8FEe8C65954A1d28dF7A2) | [Block 12352132](https://sepolia.etherscan.io/tx/0x1ea32b884e690feb97a5d28aa976fb345675bece4852133a399090767acc3bd7) |
+| LinkCredits | [`0x8ab74aeFd8Bd902f41a2Ff1dD7C9365f576A5835`](https://sepolia.etherscan.io/address/0x8ab74aeFd8Bd902f41a2Ff1dD7C9365f576A5835) | [Block 12352134](https://sepolia.etherscan.io/tx/0x179fe408ed319fec91df5410a4f0511da67265e57c2c1a0c88ec70a39e7d8e54) |
 
-The v7 release checks included 42 read-only creation simulations against this factory across all seven maps and a public Play by Link quote. The contract tests below use mock FHE. The linked replays document earlier deployments.
+These contracts are linked against a dedicated set of six shared v7 libraries (`RankBoard`, `RankSecrets`, `Settlement`, `RankCombat`, `RankAwards`, `RankEntry`) provisioned via [deploy-v7-contracts.mjs](ranked/deploy-v7-contracts.mjs) with zero preloaded matches. The contract tests below use mock FHE. The linked v4/v6 replays document earlier deployments.
 
 ## Run locally
 
@@ -102,6 +102,14 @@ Use a dedicated sponsor funded with SepETH and an 18-decimal backing token. For 
 For optional encrypted Play by Link funding, deploy [LinkCredits](ranked/contracts/LinkCredits.sol) with your ERC-7984 wrapper, your v7 factory and your v4 factory (use the zero address if there is no v4 deployment). Set `CIPHEX_LINK_CREDITS` to that receiver and restart your app. Without this setting, the standalone app supports direct ZAMAMock conversion for Play by Link. Player-funded entries always use shielded credits.
 
 The server checks the chain ID, the wrapper's underlying asset and conversion rate, and the funded amount in the confirmed transfer. The sponsor signs deployment, play, publication and settlement transactions. Its backing balance and reserved gas limit how many matches can start.
+
+### Deploy on Google Cloud
+
+The production Ranked v7 deployment runs on a single Compute Engine VM (`us-central1`) with Docker Compose, automatic Let's Encrypt HTTPS + per-IP API rate limiting via Caddy, RAM-only `tmpfs` Secret Manager key loading, IAP-only SSH, and scheduled AES-256 encrypted backups to Cloud Storage.
+
+- Full architecture, cost breakdown, and Windows PowerShell `gcloud` runbook: [docs/google-cloud-deployment.md](docs/google-cloud-deployment.md)
+- Reproducible scripts and Compose/Caddy/systemd templates: [deploy/gcp/](deploy/gcp)
+- Standalone resumable Sepolia v7 + `LinkCredits` contract deployer (with `--dry-run` default): [ranked/deploy-v7-contracts.mjs](ranked/deploy-v7-contracts.mjs)
 
 ## Code and confidentiality
 

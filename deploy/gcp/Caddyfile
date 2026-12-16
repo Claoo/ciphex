@@ -1,0 +1,58 @@
+# /etc/ciphex/Caddyfile — Automatic HTTPS + per-IP rate limiting for cipheX Ranked v7
+{$CIPHEX_DOMAIN} {
+  encode zstd gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "no-referrer"
+    -Server
+  }
+
+  handle /healthz {
+    respond "ok" 200
+  }
+
+  @bad_api_origin {
+    method POST
+    path /api
+    not header Origin https://{$CIPHEX_DOMAIN}
+  }
+  handle @bad_api_origin {
+    respond "{}" 403
+  }
+
+  @bad_api_header {
+    method POST
+    path /api
+    not header X-Ranked 1
+  }
+  handle @bad_api_header {
+    respond "{}" 403
+  }
+
+  @api {
+    method POST
+    path /api
+  }
+  handle @api {
+    rate_limit {
+      zone api_ip {
+        key {remote_host}
+        events 45
+        window 1m
+      }
+    }
+    reverse_proxy preview:8080 {
+      transport http {
+        dial_timeout 5s
+        response_header_timeout 45s
+      }
+    }
+  }
+
+  handle {
+    reverse_proxy preview:8080
+  }
+}

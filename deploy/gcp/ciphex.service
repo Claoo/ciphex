@@ -1,0 +1,36 @@
+[Unit]
+Description=cipheX Ranked v7 Stateful Game Engine (Docker Compose)
+After=docker.service network-online.target var-lib-ciphex.mount
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/ciphex
+EnvironmentFile=/etc/ciphex/.env
+
+# Mount RAM-only tmpfs and fetch the Sepolia keeper key from GCP Secret Manager
+ExecStartPre=/bin/bash -ceu '\
+  mkdir -p /run/ciphex; \
+  mountpoint -q /run/ciphex || mount -t tmpfs -o size=2m,mode=0711 tmpfs /run/ciphex; \
+  gcloud secrets versions access latest --secret="${CIPHEX_KEEPER_SECRET:-ciphex-keeper-key}" --project="${GCP_PROJECT_ID}" > /run/ciphex/keeper; \
+  chown 1000:1000 /run/ciphex/keeper; \
+  chmod 0400 /run/ciphex/keeper'
+
+ExecStart=/usr/bin/docker compose --env-file /etc/ciphex/.env \
+  -f /opt/ciphex/compose.yaml \
+  -f /opt/ciphex/compose.sepolia.yaml \
+  -f /opt/ciphex/deploy/gcp/compose.gcp.yaml \
+  up -d --remove-orphans
+
+ExecStop=/usr/bin/docker compose --env-file /etc/ciphex/.env \
+  -f /opt/ciphex/compose.yaml \
+  -f /opt/ciphex/compose.sepolia.yaml \
+  -f /opt/ciphex/deploy/gcp/compose.gcp.yaml \
+  down --timeout 30
+
+ExecStopPost=/bin/bash -c 'rm -f /run/ciphex/keeper; mountpoint -q /run/ciphex && umount /run/ciphex || true'
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Run encrypted cipheX state backup every 6 hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:15:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

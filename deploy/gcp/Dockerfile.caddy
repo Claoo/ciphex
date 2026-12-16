@@ -1,0 +1,6 @@
+# Custom Caddy 2 image compiled with caddy-ratelimit for per-IP POST /api throttling
+FROM caddy:2.9-builder-alpine AS builder
+RUN xcaddy build --with github.com/mholt/caddy-ratelimit
+
+FROM caddy:2.9-alpine
+COPY --from=builder /usr/bin/caddy /usr/bin/caddy
