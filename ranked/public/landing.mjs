@@ -24,6 +24,26 @@ function escapeHtml(s){
  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function openGamesSection(info){
+ if(!info)return '';
+ const openGuests=info.openGuests??[];
+ const publicRooms=(info.rooms??[]).filter(r=>r.openPublicSeats>0);
+ const guestCards=openGuests.map(g=>{
+  const m=boardFor(g.config),econ=economyFor(g.config);
+  return '<article class="replay-card"><div class="tag">OPEN PLAY BY LINK · NO WALLET</div><h3>'+escapeHtml(m.name)+' <small>#'+escapeHtml(g.id.slice(-5))+'</small></h3><p>1 browser guest vs '+escapeHtml(g.config.npcs)+' NPCs · '+escapeHtml(g.config.rounds)+' rounds · '+econ.stake.toLocaleString('en-US')+' cZAMAMock</p><a class="btn-link cta" style="padding:9px 14px;min-height:38px;font-size:14px" href="/player?match='+encodeURIComponent(g.id)+'">Play now as Guest →</a></article>';
+ });
+ const roomCards=publicRooms.map(r=>{
+  const m=boardFor(r.config),econ=economyFor(r.config);
+  const modeLabel=playerFunded(r.config)?'Player-funded':'Sponsored';
+  return '<article class="replay-card"><div class="tag">OPEN MULTIPLAYER · '+escapeHtml(r.openPublicSeats)+' SEAT'+(r.openPublicSeats===1?'':'S')+' FREE</div><h3>'+escapeHtml(m.name)+' <small>#'+escapeHtml(r.id.slice(-5))+'</small></h3><p>'+escapeHtml(modeLabel)+' · '+escapeHtml(r.config.rounds)+' rounds · '+econ.stake.toLocaleString('en-US')+' cZAMAMock</p><a class="open" href="/player">Join with MetaMask →</a></article>';
+ });
+ const cards=[...guestCards,...roomCards];
+ const content=cards.length
+  ?'<div class="replay-grid">'+cards.join('')+'</div>'
+  :'<p class="muted">No open public seats right now. Connect a wallet in <a href="/player">Player</a> to publish a <b>Public Play by Link</b> guest game or open a <b>Player-funded</b> multiplayer lobby.</p>';
+ return '<section class="landing-panel"><div class="spread"><div><div class="tag">NO LOGIN REQUIRED TO BROWSE</div><h2>Open Games · Join Now</h2></div><a class="open" href="/player">Create Open Game ↗</a></div>'+content+'</section>';
+}
+
 function liveMatchesSection(info){
  if(!info)return '<section class="landing-panel"><h2>Live v7 Server Status</h2><p class="muted">Connecting to the Ranked v7 Sepolia host…</p></section>';
  const done=info.games.filter(g=>g.stage==='complete');
@@ -44,7 +64,7 @@ function liveMatchesSection(info){
    }).join('')+'</div>'
   :'<p class="muted">This is a clean Ranked v7 deployment starting with an empty lobby. As soon as matches finish on this server, their wallet-free Jury replays appear automatically here and in <a href="/jury">Jury</a>.</p>';
 
- return '<section class="landing-panel"><div class="spread"><div><div class="tag">CLEAN RANKED V7 INSTANCE · ETHEREUM SEPOLIA</div><h2>Live Server &amp; Completed Jury Replays</h2></div><a class="open" href="/jury">Open Jury Directory ↗</a></div>'+
+ return openGamesSection(info)+'<section class="landing-panel"><div class="spread"><div><div class="tag">CLEAN RANKED V7 INSTANCE · ETHEREUM SEPOLIA</div><h2>Live Server &amp; Completed Jury Replays</h2></div><a class="open" href="/jury">Open Jury Directory ↗</a></div>'+
   '<div class="chips">'+statusChips+(active.length?'<span class="chip">'+active.length+' Active Match'+(active.length===1?'':'es')+'</span>':'')+'</div>'+
   replayList+'</section>';
 }

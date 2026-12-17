@@ -75,7 +75,7 @@ function nav(){
 }
 const guestKey=()=>localStorage.getItem(cache('guest-key'));
 const login=()=>g.config.guest?
- (guestLink||guestKey()?btn(busy||'Play as guest','joinGuest','cta',!!busy||!online||!g.frames.length):''):
+ (guestLink||guestKey()||g.openGuest?btn(busy||'Play as guest','joinGuest','cta',!!busy||!online||!g.frames.length):''):
  btn(busy||'Authorize game session in MetaMask','login','cta',!!busy||!online||!g.match||g.accounts.length!==m.n);
 function home(){
  return nav()+'<section class="welcome"><div><div class="tag">GAME WALLET · ZAMA</div><h1>'+(mine()?'Hello, '+names[g.seat]+'!':'Join the match')+'</h1><p>'+(mine()?short(g.users[g.seat])+' · '+scan(g.accounts[g.seat],'Game Account'):'Use the Chrome profile with the wallet registered for this match.')+'</p></div>'+(mine()?'<div class="metrics">'+stat(g.economy.stake,'cZAMAMock fund')+stat(g.economy.entry,g.funding?'Player entry':'Sponsored seat')+stat(g.funding?'Player':'Sponsor','Deposit gas payer')+'</div>':login())+'</section>'+
@@ -385,8 +385,9 @@ function gameScreen(){
  const setupTotal=4+batches+extra;
  if(!f)return nav()+'<section class="card"><div class="mini">'+mapSvg(true)+'</div><div><div class="tag">'+m.name+' · '+m.cells.length+' systems</div><h2>'+(g.pause?'Setup is on hold':stage())+'</h2><progress max="'+setupTotal+'" value="'+g.receipts.length+'"></progress><p>'+g.receipts.length+' / '+setupTotal+' confirmed transactions · <span data-clock="'+g.since+'"></span></p><p>'+(g.pause?'You can return to this match at any time.':g.stage==='maker backing'?'The maker can complete payment in My matches.':mine()?'Your session is active. Waiting for the map to open.':'The server is preparing the map. You can return at any time.')+'</p>'+pauseHelp()+(!mine()&&!jury&&g.config.humans&&g.accounts.length===m.n?login():'')+'</div></section>'+ledger();
  const moves=g.frames.filter(x=>x.move),last=moves.at(-1)?.move,recap=turnRecap(f);
- const guestWelcome=g.config.guest&&!jury&&!mine()&&(guestLink||guestKey())?
+ const guestWelcome=g.config.guest&&!jury&&!mine()&&(guestLink||guestKey()||g.openGuest)?
   '<section class="info"><h2>Join '+m.name+' as a guest</h2><p>Play in this browser without MetaMask. '+
+  (g.openGuest?'This is a public Play by Link game — the first browser to click claims the seat. ':'')+
   (g.config.funding==='maker'?'The Game Maker paid for this match. The Game Treasury receives any payouts.':
    'The sponsor covers entry and gas and receives any payouts.')+'</p>'+login()+'</section>':'';
  return '<div class="hud">'+btn(jury?'← Jury':'← Home','home')+'<div><b>'+m.name+'</b><small>Round '+roundAt(f.slot,first(),m.n,g.config.rounds)+' / '+g.config.rounds+'</small></div>'+(view()&&as!==m.n?bars():'<span class="badge">'+(g.complete?'REPLAY':'PUBLIC · SEPOLIA')+'</span>')+'<strong class="status">'+(g.stage==='input'?(acting()?'Your turn':names[turn()]+' to move'):stage())+'</strong></div>'+

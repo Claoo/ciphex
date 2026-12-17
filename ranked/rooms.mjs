@@ -10,7 +10,7 @@ export function settings({humans,npcs,rounds,visibility,funding='sponsor',guest=
  const n=humans+npcs;
  check(n>=2&&n<=8&&allowedRounds.includes(rounds)&&['public','private'].includes(visibility),'Invalid match settings');
  check(['sponsor','players','maker'].includes(funding)&&(funding!=='players'||humans>0)&&(funding!=='maker'||guest===true),'Invalid funding mode');
- check(typeof guest==='boolean'&&(!guest||humans===1&&funding!=='players'&&visibility==='private'),'Guest links require one sponsored human seat and an invitation link.');
+ check(typeof guest==='boolean'&&(!guest||humans===1&&funding!=='players'),'Guest links require one sponsored or maker-funded human seat.');
  return {humans,npcs,rounds,visibility,funding,...(guest&&{guest})};
 }
 export function lookup(c){
@@ -100,7 +100,7 @@ export function startMessage(r,wei,nonce){
     'Per seat: '+territory+' position / '+prize+' prize / '+fee+' game fee in cZAMAMock',
     'Prize pool: '+prizePool+' cZAMAMock. Human winner receives the full pool.',
     (ownFunds?'NPC win or no winner: each human gets their own prize contribution back.':'NPC win or no winner: prize contributions return to the sponsor.'),
-    r.config.guest?'One browser guest via a private link. All payouts go to the sponsor.':
+    r.config.guest?(r.config.visibility==='public'?'One browser guest via the public Open Games board. All payouts go to the sponsor.':'One browser guest via a private link. All payouts go to the sponsor.'):
      ((r.config.version===5||r.config.version>=7)?'Safe Retreat Code recovery':'U-protected value')+' and prizes for humans go to the registered MetaMask wallets.',
     'Confirmed payout amounts appear in the final match results.',
     r.config.funding==='maker'?'The Game Maker funds all seats. The guest pays nothing.':

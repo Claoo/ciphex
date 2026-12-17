@@ -9,11 +9,12 @@ export function newGuestLink(previous){
  return {link,record:{digest:digest(link).toString('hex')}};
 }
 
-export function bindGuest(record,link,session){
+export function bindGuest(record,link,session,publicGuest=false){
  if(record?.session){
   check(record.session===session,'The guest link has already been used.');
   return record;
  }
+ if(publicGuest&&!link)return {session};
  check(record?.digest&&typeof link==='string'&&/^[\w-]{43}$/.test(link)&&
   timingSafeEqual(digest(link),Buffer.from(record.digest,'hex')),'The guest link is invalid or was replaced.');
  return {session};

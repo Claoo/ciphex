@@ -17,9 +17,20 @@ test('a guest lobby reserves a sponsored seat and identifies the payout recipien
  assert.equal(room.config.capitals[0],position);
  assert.match(startMessage(room,'10000','nonce'),/All payouts go to the sponsor/);
  assert.throws(()=>createRoom('organizer',terms),/sponsor is unavailable/);
- for(const change of [{humans:0},{humans:2},{visibility:'public'},{funding:'players'}]){
-  assert.throws(()=>createRoom('organizer',{...terms,...change},'sponsor'),/one sponsored human seat/);
+ for(const change of [{humans:0},{humans:2},{funding:'players'}]){
+  assert.throws(()=>createRoom('organizer',{...terms,...change},'sponsor'),/one sponsored or maker-funded human seat/);
  }
+ const pub=createRoom('maker',{...terms,funding:'maker',visibility:'public'},'sponsor');
+ assert.equal(pub.config.visibility,'public');
+ assert.match(startMessage(pub,'10000','nonce'),/public Open Games board/);
+});
+
+test('public Play by Link allows first browser to claim without a secret token and blocks second browser',()=>{
+ const claimed=bindGuest(null,null,'browser A',true);
+ assert.deepEqual(claimed,{session:'browser A'});
+ assert.equal(bindGuest(claimed,null,'browser A',true),claimed);
+ assert.throws(()=>bindGuest(claimed,null,'browser B',true),/already been used/);
+ assert.throws(()=>bindGuest(null,null,'browser A',false),/invalid or was replaced/);
 });
 
 test('only the latest link can be redeemed and only the claiming browser can resume',()=>{

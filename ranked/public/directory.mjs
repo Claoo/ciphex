@@ -207,15 +207,44 @@ function paymentPanel(t){
   button('linkBacking:'+t.id,'Pay '+price+(encrypted?' cZAMAMock':' ZAMAMock'),'cta')+verify+'</div>';
 }
 
-function gameTile(t){
+function visibleGames(){
+ return data.games.filter(t=>jury||t.users.includes(data.actor)||t.hostedGuest);
+}
+function canArchive(t){
+ return t.stage==='complete'||t.slotPaused===true;
+}
+function archiveKey(){
+ return 'ranked.archive.'+data.actor.toLowerCase();
+}
+function archiveIds(){
+ if(jury||!data.actor)return new Set();
+ try{
+  const saved=JSON.parse(localStorage.getItem(archiveKey()));
+  return new Set(Array.isArray(saved)?saved.filter(id=>typeof id==='string'&&/^ranked-[a-z0-9-]+$/.test(id)):[]);
+ }catch{return new Set()}
+}
+function inArchive(t,ids){
+ return canArchive(t)&&ids.has(t.id);
+}
+function updateArchive(id,restore){
+ const match=visibleGames().find(t=>t.id===id);
+ if(jury||!data.actor||!match||!canArchive(match))throw Error('Only completed or paused matches can be archived.');
+ const ids=archiveIds();
+ if(restore)ids.delete(id);
+ else ids.add(id);
+ localStorage.setItem(archiveKey(),JSON.stringify([...ids]));
+}
+function gameTile(t,archived=false){
  const c=t.config,m=boardFor(c),me=t.users.indexOf(data.actor),done=t.stage==='complete';
  const finalizing=!done&&t.winner!==undefined;
  const status=finalizing?(t.names[t.winner]?t.names[t.winner]+' wins · Finalizing':'No winner · Finalizing'):
   t.pause||(done?'Replay available':t.stage==='maker backing'?'Waiting for maker payment':t.stage==='deposits'?'Waiting for deposits':t.stage==='input'?(me===t.turn?'Your turn':t.names[t.turn]+' to move'):t.turn===null?'Preparing the match':'Processing move');
  return '<section class="liveTile">'+pic(m)+'<div><div class="tag">'+status+'</div><h2>'+m.name+' <small>#'+t.id.slice(-5)+'</small></h2><small>'+abbrev(c)+'</small><p>'+t.users.map((a,i)=>t.names[i]).join(' · ')+'</p><div class="sub">'+(t.round?'Round '+t.round+ ' of '+c.rounds+' · ':'')+cash(economyFor(c).stake)+' cZAMAMock</div></div>'+
  '<div>'+link(t.id,done||finalizing?'View results':jury||c.guest||!c.humans||data.actor&&me<0?'Watch':'Continue match','cta')+
+ (!jury&&data.actor&&canArchive(t)?(archived?button('restoreMatch:'+t.id,'Restore to matches'):
+  button('archiveMatch:'+t.id,'Move to archive')):'')+
  (t.hostedGuest&&!done&&!finalizing?(t.guestClaimed?'<p>Guest joined</p>':t.guestReady?
-  button('guestLink:'+t.id,'Copy Play by Link','cta'):t.makerPayment?
+  (t.config.visibility==='public'?'<p><small>Listed on Open Games board</small></p>':'')+button('guestLink:'+t.id,'Copy Play by Link','cta'):t.makerPayment?
   paymentPanel(t):
   '<p>Guest link available after setup confirms.</p>'):'')+'</div></section>'
 }
@@ -228,32 +257,55 @@ function quickPlay(games){
 }
 function dashboard(){
  const invited=data.rooms.filter(x=>x.invitation>=0);
- const games=data.games.filter(t=>jury||t.users.includes(data.actor)||t.hostedGuest)
-  .sort((a,b)=>Number(a.stage==='complete')-Number(b.stage==='complete'));
+ const ids=archiveIds(),visible=visibleGames();
+ const archived=visible.filter(t=>inArchive(t,ids));
+ const games=visible.filter(t=>!inArchive(t,ids));
+ const open=games.filter(t=>t.stage!=='complete');
+ const replays=games.filter(t=>t.stage==='complete');
  const groups=[['My lobbies',data.rooms.filter(r=>r.member)],['Public lobbies',data.rooms.filter(r=>!r.member&&r.invitation<0&&r.openPublicSeats>0)]];
- const matchList=games.length?'<div class="games">'+games.map(gameTile).join('')+'</div>':
-  '<p class="muted">'+(jury?'No matches to watch.':data.actor?'You have no matches yet.':'Connect MetaMask to see your matches.')+'</p>';
+ const tiles=matches=>'<div class="games">'+matches.map(t=>gameTile(t)).join('')+'</div>';
+ const matchList=open.length?tiles(open):
+  '<p class="muted">'+(jury?'No live matches.':data.actor?'No open matches.':'Connect MetaMask to see your matches.')+'</p>';
+ const openGuests=jury?[]:(data.openGuests??[]);
+ const openGuestSection=openGuests.length?'<h2>Open guest games · Play without a wallet</h2><div class="games">'+openGuests.map(t=>{
+  const c=t.config,m=boardFor(c);
+  return '<section class="liveTile">'+pic(m)+'<div><div class="tag">OPEN PLAY BY LINK · NO WALLET</div><h2>'+m.name+' <small>#'+t.id.slice(-5)+'</small></h2><small>'+abbrev(c)+'</small><p>Funded by Game Maker · First browser to click claims the seat.</p><div class="sub">'+cash(economyFor(c).stake)+' cZAMAMock · '+c.rounds+' rounds</div></div><div>'+link(t.id,'Play as Guest','cta')+'</div></section>';
+ }).join('')+'</div>':'';
  return '<div class="spread"><div><div class="tag">ZAMA · '+data.free+' match slots available</div><h1>'+(jury?'Spectator':'Ranked matches')+'</h1></div>'+
- (jury?'':button('newLink','Create Play by Link','cta')+(data.actor&&!data.canHost?'':button('new','＋ New match')))+'</div>'+
+ (jury?'':(data.actor?button('archiveView','Archive ('+archived.length+')'):'')+
+  button('newLink','Create Play by Link','cta')+button('new','＋ New match'))+'</div>'+
  (code&&!invited.length&&!jury?'<p class="muted">Connect the invited wallet. The invite may have been used or revoked.</p>':'')+
  (!jury&&invited.length?'<h2>Invitations</h2>'+invited.map(roomTile).join(''):'')+
- (jury?'':quickPlay(games)+'<h2>My matches</h2>')+matchList+
+ openGuestSection+
+ '<h2>'+(jury?'Live matches':'My matches')+'</h2>'+matchList+
+ (jury?'':groups.map(([name,list])=>'<h2>'+name+'</h2>'+(list.length?list.map(roomTile).join(''):'<p class="muted">No open lobbies.</p>')).join('')+quickPlay(games))+
+ (replays.length?'<h2>Replays</h2>'+tiles(replays):'')+
  (jury?'<p>During play, the spectator sees public state. Replay from any player view after settlement.</p>':
- groups.map(([name,list])=>'<h2>'+name+'</h2>'+(list.length?list.map(roomTile).join(''):'<p class="muted">No open lobbies.</p>')).join('')+
  '<a href="/jury" target="_blank">Open spectator view ↗</a>')
 }
+function archivePanel(){
+ const ids=archiveIds(),games=visibleGames().filter(t=>inArchive(t,ids));
+ return '<div class="spread"><h1>Archive</h1>'+button('home','Back to matches')+'</div>'+
+  '<p class="muted">Hidden from your match list for this wallet in this browser.</p>'+
+  (games.length?'<div class="games">'+games.map(t=>gameTile(t,true)).join('')+'</div>':
+   '<p class="muted">No archived matches.</p>');
+}
 function creator(){
- const m=layout(size),fee=prizeCost(size,rounds);
+ const m=layout(size),fee=prizeCost(size,rounds),organizer=!data.actor||data.canHost;
+ if(!organizer&&!guest&&funding==='sponsor')funding='players';
+ if(!organizer&&humans===0)humans=1;
  const opts=(k,a,value)=>'<div class="options">'+a.map(([v,t])=>button(k+':'+v,t,value===v?'chosen':'')).join('')+'</div>';
+ const humanRange=organizer?Array.from({length:size+1},(_,i)=>[i,String(i)]):Array.from({length:size},(_,i)=>[i+1,String(i+1)]);
  return '<div class="spread"><h1>New match</h1>'+badge('RANKED')+'</div><div class="atlas">'+maps.map(a=>button('map:'+a.n,pic(a)+'<b>'+a.name+'</b><small>'+a.n+' seats</small>',size===a.n?'chosen':'')).join('')+'</div>'+
  '<div class="create"><section><div class="tag">Match setup</div><h2>'+(guest?'1 browser guest · '+(size-1)+' NPC':playerMix(humans,size-humans))+'</h2>'+
- (!data.actor||data.canHost?opts('humans',Array.from({length:size+1},(_,i)=>[i,String(i)]),humans):'')+
- (humans===1&&(!data.actor||data.canHost)?'<h3>Who plays?</h3>'+opts('guest',[[0,'My wallet'],[1,'Guest by link']],Number(guest)):'')+
- '<p>'+(guest?'You fund the match. The first guest to claim the link can play without a wallet.':
-  humans?'Choose your starting capital in the lobby and invite the other players.':'Set up an NPC-only match and watch as a spectator.')+'</p><h3>Rounds</h3>'+opts('rounds',[5,15,30,50].map(x=>[x,String(x)]),rounds)+
+ opts('humans',humanRange,humans)+
+ (humans===1?'<h3>Who plays?</h3>'+opts('guest',[[0,'My wallet'],[1,'Guest by link']],Number(guest)):'')+
+ '<p>'+(guest?'You fund the match. The first guest to claim the seat can play in their browser without MetaMask.':
+  humans?'Choose your starting capital in the lobby and invite other players or open seats publicly.':'Set up an NPC-only match and watch as a spectator.')+'</p><h3>Rounds</h3>'+opts('rounds',[5,15,30,50].map(x=>[x,String(x)]),rounds)+
  (rounds===5?'<p class="red">For a full game, choose 30 rounds to give players time to uncover the secret.</p>':'')+
- (humans>1?'<h3>Access</h3>'+opts('visibility',[['private','Invite only'],['public','Public']],visibility):'')+
- (humans&&!guest?'<h3>Funding</h3>'+opts('funding',[['sponsor','Sponsored'],['players','Player-funded']],funding):'')+
+ (guest?'<h3>Listing</h3>'+opts('visibility',[['public','Public (Open Games board)'],['private','Private link']],visibility):
+  humans>1?'<h3>Access</h3>'+opts('visibility',[['public','Public'],['private','Invite only']],visibility):'')+
+ (humans&&!guest?'<h3>Funding</h3>'+opts('funding',organizer?[['sponsor','Sponsored'],['players','Player-funded']]:[['players','Player-funded']],funding):'')+
  '</section><section><div class="tag">'+m.cells.length+' systems · '+size+' seats</div><h2>'+m.name+'</h2><p>Capital 10 · Reserve '+openingReserve(rounds)+' · Neutrals start with 0–2 troops</p><p>A repelled attack adds one troop to the target. Systems that revert to neutral on elimination keep their troops.</p>'+
  '<h2>'+cash(fee.prizePool)+' <small>cZAMAMock prize pool</small></h2>'+
  '<p>Per '+(humans&&funding==='players'?'player-funded':'sponsored')+' seat · '+cash(fee.territory)+' troops and reserve · '+cash(fee.prize)+' prize contribution · '+cash(fee.fee)+' game fee.</p>'+
@@ -311,7 +363,7 @@ let previous='',version=0,verifySession=!!login;
 function render(){
  const room=data.rooms.find(r=>r.id===selected);
  if(mode==='room'&&!room){selected=null;mode='home'}
- root.innerHTML=header()+(mode==='new'?creator():mode==='room'?roomPanel(room):mode==='credits'?creditsPanel():dashboard());
+ root.innerHTML=header()+(mode==='new'?creator():mode==='room'?roomPanel(room):mode==='credits'?creditsPanel():mode==='archive'&&!jury&&data.actor?archivePanel():dashboard());
  if($('credit-amount')){
   $('credit-amount').value=requestedCredits;
   syncCreditQuote();
@@ -448,6 +500,11 @@ async function fundLinkBacking(id,recover){
 
 async function action(key){
  const [op,v]=key.split(':'),i=Number(v);
+ if(op==='archiveView'&&!jury&&data.actor){mode='archive';render();return}
+ if((op==='archiveMatch'||op==='restoreMatch')&&!jury){
+  updateArchive(v,op==='restoreMatch');
+  render();return;
+ }
  if(op==='chooseWallet'&&!jury)return chooseWallet();
  if(op==='source'&&!jury){
   const address=mode==='credits'?creditAccount:data.actor;
@@ -459,11 +516,13 @@ async function action(key){
  else if(op==='credits'&&!jury){mode='credits';await updateCreditAccount()}
  else if(['shield-credits','claim-credits','check-credits'].includes(op)){await creditAction(op);return}
  else if(op==='new'||op==='newLink'){
-  mode='new';guest=op==='newLink'||Boolean(data.actor&&!data.canHost);humans=1;funding=guest?'maker':'sponsor';
+  mode='new';guest=op==='newLink';humans=1;
+  visibility=guest?'public':'private';
+  funding=guest?'maker':(data.actor&&!data.canHost?'players':'sponsor');
  }
- else if(op==='map'){size=i;humans=Math.min(size,humans)}
- else if(op==='humans'){humans=i;if(humans!==1&&guest){guest=false;funding='sponsor'}}
- else if(op==='guest'){guest=i===1;funding=guest?'maker':'sponsor'}
+ else if(op==='map'){size=i;humans=Math.min(size,humans);if(data.actor&&!data.canHost&&humans===0)humans=1}
+ else if(op==='humans'){humans=i;if(humans!==1&&guest){guest=false;funding=data.actor&&!data.canHost?'players':'sponsor'}}
+ else if(op==='guest'){guest=i===1;visibility=guest?'public':visibility;funding=guest?'maker':(data.actor&&!data.canHost?'players':'sponsor')}
  else if(op==='rounds')rounds=i;
  else if(op==='visibility')visibility=v;
  else if(op==='funding')funding=v;
@@ -502,13 +561,15 @@ async function action(key){
   }
   if(op==='logout'){const old=login;reset();await request('logout',{login:old})}
   else{
-   if(!data.actor){msg('Confirm lobby access in MetaMask.');await identify();msg('')}
+   if(!data.actor){msg('Confirm lobby access in MetaMask.');await identify();data=await request('list',{scope:role});msg('')}
    const q={id:r?.id,revision:r?.revision,seat:i};
    if(op==='create'||op==='quick'){
     if(op==='quick'){size=4;humans=1;rounds=30;visibility='private';guest=false}
-    const browserGuest=op!=='quick'&&(guest||!data.canHost&&data.actor);
+    const browserGuest=op!=='quick'&&guest;
     const count=browserGuest?1:humans;
-    const config={humans:count,npcs:size-count,rounds,visibility:count>1?visibility:'private',funding:browserGuest?'maker':count&&op!=='quick'?funding:'sponsor',guest:Boolean(browserGuest)};
+    const nextFunding=browserGuest?'maker':(count&&op!=='quick'?(data.canHost?funding:'players'):'sponsor');
+    const nextVisibility=browserGuest||count>1?visibility:'private';
+    const config={humans:count,npcs:size-count,rounds,visibility:nextVisibility,funding:nextFunding,guest:Boolean(browserGuest)};
     selected=(await request('room',{config})).id;mode='room';
    }else if(op==='reserve'||op==='clear'){
     const address=op==='clear'?'':$('addr'+i).value.trim();

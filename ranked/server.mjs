@@ -603,7 +603,7 @@ function claimGuest({link,challenge,proof}){
   check(typeof challenge==='string'&&/^\d{13}$/.test(challenge)&&Math.abs(now()-Number(challenge))<60000,'The guest request expired.');
   const session=e.verifyMessage(guestProof(id,challenge),proof);
   check(session!==payer,'Use a browser session key for the guest seat.');
-  const bound=bindGuest(guest,link,session);
+  const bound=bindGuest(guest,link,session,config.visibility==='public');
   const epoch=await sessionEpoch(0);
   for(const [ticket,{auth}] of tickets){
    if(auth.session===session&&auth.epoch===epoch&&auth.expiry*1000>now()+60000)return {ticket,epoch};
@@ -666,6 +666,7 @@ function view(seat){
   funding:ownFunds&&s.deposits?{token:wrap,perPlayer:funding.perPlayer,deadline:s.deposits.deadline,paid:s.deposits.paid,
    confirmed:Boolean(recorded('confirm deposits')),refundsPending:Boolean(recorded('cancel'))}:undefined,
   pendingOrder,publicOrder,
+  openGuest:Boolean(config.guest&&config.visibility==='public'&&guestReady()&&!guest?.session),
   canRetrySetup:canRetrySetup(seat),
   canAct:!agreed()&&!pause&&s.stage==='input'&&!busy&&!s.pending&&frames.at(-1)?.slot%n===seat};
 }
@@ -715,6 +716,7 @@ function summary(actor){
  return {id,names,users,config,match:s.match,stage:s.stage,since:s.since,pause,
    step:finish?.moves??f?.step??0,turn:f&&!finish?f.slot%n:null,round:f?roundAt(f.slot,s.frames[0].slot,n,config.rounds):0,
    ...(finish&&{winner:finish.winner}),
+   ...(config.guest&&config.visibility==='public'&&guestReady()&&!guest?.session&&{openGuest:true}),
    ...(config.guest&&actor===entry.maker&&{hostedGuest:true,guestReady:Boolean(guestReady()),guestClaimed:Boolean(guest?.session),
     ...(makerFunds&&s.stage==='maker backing'&&!s.makerBacking&&{makerPayment:{token:mock,wrapper:wrap,receiver:creditReceiver(config.version),amount:String(amount),...makerPayment}})})};
 }
@@ -818,7 +820,26 @@ async function directoryApi(body,queue,status,preview){
  for(const map of [logins,challenges])for(const [k,v] of map)if(v.expires<=now)map.delete(k);
  if(op==='challenge'){
   const address=e.getAddress(body.address);
-  return challenge(nonce=>['cipheX · Lobby · '+(preview||'127.0.0.1:18869'),'Sepolia 11155111',address,'Access matches and invitations for 12 hours. This signature sends no transaction.',nonce].join('\n'),address,op);
+  const uri=preview||'http://127.0.0.1:18869';
+  const domain=new URL(uri).host;
+  const issuedAt=new Date(now).toISOString();
+  const expirationTime=new Date(now+43200000).toISOString();
+  return challenge(nonce=>{
+   const siweNonce=nonce.replace(/[^A-Za-z0-9]/g,'').slice(0,24);
+   return [
+    domain+' wants you to sign in with your Ethereum account:',
+    address,
+    '',
+    'Sign in to cipheX Lobby to access matches and invitations. This signature sends no transaction.',
+    '',
+    'URI: '+uri,
+    'Version: 1',
+    'Chain ID: 11155111',
+    'Nonce: '+siweNonce,
+    'Issued At: '+issuedAt,
+    'Expiration Time: '+expirationTime,
+   ].join('\n');
+  },address,op);
  }
  if(op==='identify'){
   const address=e.getAddress(body.address);
@@ -827,17 +848,20 @@ async function directoryApi(body,queue,status,preview){
  }
  const actor=logins.get(body.login)?.address;
  const canHost=organizers.has(actor);
+ const selfFunded=c=>c?.funding==='maker'||c?.funding==='players';
  if(op==='list'){
   const supply=await status(),{free,share,held,treasury}=supply;
   const ready=!!(await readRecord(manifests[7]))?.addresses?.GameFactory;
   const player=body.scope==='player';
   const selected=player&&actor&&rooms.find(r=>r.id===body.room&&r.maker===actor&&r.state==='waiting'&&
-   (canHost||r.config.funding==='maker'));
+   (canHost||selfFunded(r.config)));
   const budget=selected?{id:selected.id,sponsor:payer,...await roomBudget(selected,supply)}:undefined;
+  const allGames=Array.from(tables.values(),t=>t.summary(actor)).filter(t=>t.stage!=='cancelled').reverse();
   return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,creditChoice:Boolean(creditReceiver(7)),rankedVersion:7,
     budget,
     rooms:rooms.map(r=>present(r,actor,body.code)).filter(r=>r&&(!player||r.member||r.invitation>=0||r.openPublicSeats>0)),
-    games:Array.from(tables.values(),t=>t.summary(actor)).filter(t=>t.stage!=='cancelled'&&(!player||t.users.includes(actor)||t.hostedGuest)).reverse()};
+    openGuests:allGames.filter(t=>t.openGuest),
+    games:allGames.filter(t=>!player||t.users.includes(actor)||t.hostedGuest)};
  }
  check(actor,'Reconnect your wallet to access the lobby.');
  if(op==='guestLink'||op==='fundGuest'){
@@ -847,7 +871,7 @@ async function directoryApi(body,queue,status,preview){
  if(op==='logout'){logins.delete(body.login);return {}}
  const draft=structuredClone(rooms);
  if(op==='room'){
-  check(canHost||body.config?.funding==='maker','Choose Play by Link to fund your own game.');
+  check(canHost||selfFunded(body.config),'Choose Play by Link or Player-funded to fund your own game.');
   check(draft.filter(r=>r.maker===actor&&['waiting','paying'].includes(r.state)).length<8,'You already have eight open lobbies.');
   const room=createRoom(actor,body.config,payer);draft.unshift(room);
   if(room.config.funding==='maker'&&creditReceiver(room.config.version))room.config.creditChoice=true;
@@ -866,7 +890,7 @@ async function directoryApi(body,queue,status,preview){
   return {ok:true};
  }
  if(op==='quote'||op==='start'){
-  check(canHost||r.config.funding==='maker','Choose Play by Link to fund your own game.');
+  check(canHost||selfFunded(r.config),'Choose Play by Link or Player-funded to fund your own game.');
   check(actor===r.maker&&r.revision===body.revision&&r.state==='waiting'&&r.seats.every(s=>s.address),'The lobby is not ready.');
   const budget=await roomBudget(r,await status(),true);
   check(!budget.reason,budget.reason);
