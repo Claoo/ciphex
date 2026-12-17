@@ -71,6 +71,20 @@ function header(){
 }
 const pendingKey=address=>'ciphex.creditPurchase.'+address.toLowerCase();
 const shieldKey=address=>'ciphex.confirmedShield.'+address.toLowerCase();
+const checkoutV8Key=id=>'ciphex.checkoutV8.'+id;
+const autoCheckoutTried=new Set();
+function pendingCheckoutV8(id){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(checkoutV8Key(id)));
+  return e.isHexString(saved?.hash,32)?saved:null;
+ }catch{return null}
+}
+function savePendingCheckoutV8(id,entry){
+ try{sessionStorage.setItem(checkoutV8Key(id),JSON.stringify(entry))}catch{}
+}
+function clearPendingCheckoutV8(id){
+ try{sessionStorage.removeItem(checkoutV8Key(id))}catch{}
+}
 function pendingCredit(){
  if(!creditAccount)return null;
  try{return JSON.parse(sessionStorage.getItem(pendingKey(creditAccount)))}catch{return null}
@@ -180,9 +194,11 @@ async function creditAction(op){
 function roomTile(r){
  const c=r.config,m=layout(c.humans+c.npcs);
  if(r.checkout)return '<div class="tile">'+pic(m)+'<div><h3>'+m.name+'</h3><p>'+
-  (r.checkout.confirmed?'Gas prepaid · waiting for a slot':'Waiting for gas payment')+'</p></div>'+button('open:'+r.id,'Funding →')+'</div>';
+  (r.checkout.v8?(r.checkout.confirmed?'Checkout confirmed · waiting for a slot':r.checkout.hash?'Checkout confirming on Sepolia':(r.checkout.error||'Waiting for checkout verification')):
+   (r.checkout.confirmed?'Gas prepaid · waiting for a slot':'Waiting for gas payment'))+'</p></div>'+button('open:'+r.id,r.checkout.v8?'Checkout →':'Funding →')+'</div>';
  const count=r.openPublicSeats;
- const availability=!r.member&&r.invitation<0&&count>0?count+' public '+(count===1?'seat':'seats')+' open':
+ const pending=r.host&&pendingCheckoutV8(r.id);
+ const availability=pending?'Pending checkout in browser · open to verify':!r.member&&r.invitation<0&&count>0?count+' public '+(count===1?'seat':'seats')+' open':
   r.seats.filter(s=>s.address).length+' / '+c.humans+' seats accepted';
  return '<div class="tile">'+pic(m)+'<div><div class="tag">'+(r.invitation>=0?'Invitation':r.host?'Organizer':r.member?'Joined':'Public')+'</div><h3>'+m.name+' · '+r.id.slice(-5)+'</h3><small>'+abbrev(c)+'</small><p>'+availability+'</p></div>'+button('open:'+r.id,'Lobby →')+'</div>'
 }
@@ -339,13 +355,16 @@ function creator(){
 
 function roomPanel(r){
  if(r.checkout?.v8){
-  const hash=r.checkout.hash;
+  const hash=r.checkout.hash,saved=pendingCheckoutV8(r.id);
+  const prefill=saved?.hash&&saved.hash!==hash?saved.hash:'';
   return '<section class="info"><div class="tag">ONE-CLICK MATCH CHECKOUT · SEPOLIA</div><h2>Launching your match</h2>'+
-   '<p>'+e.formatEther(r.checkout.amount)+' SepETH gas + '+creditAmount(BigInt(r.checkout.credits))+' cZAMAMock stake confirmed in one transaction. Arena creation and funding proceed automatically.</p>'+
+   '<p>'+e.formatEther(r.checkout.amount)+' SepETH gas + '+creditAmount(BigInt(r.checkout.credits))+' cZAMAMock stake'+(r.checkout.confirmed?' confirmed in one transaction.':' submitted in one transaction.')+' Arena creation and funding proceed automatically.</p>'+
    (r.checkout.confirmed?'<p role="status"><b>✓ Checkout confirmed!</b> Waiting for an available match slot…</p>':
     hash?'<p role="status">Confirming on Sepolia (2 blocks)… <a rel="noreferrer" target="_blank" href="https://sepolia.etherscan.io/tx/'+hash+'">View transaction ↗</a></p>':
     '<p class="red">'+(r.checkout.error||'Checkout transaction not yet recorded.')+'</p>')+
-   (!r.checkout.confirmed?'<details><summary>Already sent checkout transaction?</summary><input id="checkout-hash" aria-label="Checkout transaction hash" placeholder="0x… transaction hash">'+button('recoverCheckoutV8','Verify transaction')+'</details>':'')+'</section>';
+   (hash&&r.checkout.error?'<p class="red" role="status">'+r.checkout.error+'</p>':'')+
+   (r.checkout.orderKey?'<p><small>Order key <code>'+short(r.checkout.orderKey)+'</code> · Checkout <a rel="noreferrer" target="_blank" href="https://sepolia.etherscan.io/address/'+r.checkout.to+'">'+short(r.checkout.to)+' ↗</a></small></p>':'')+
+   (!r.checkout.confirmed?'<details'+((!hash||r.checkout.error||prefill)?' open':'')+'><summary>Already sent checkout transaction?</summary><input id="checkout-hash" aria-label="Checkout transaction hash" placeholder="0x… transaction hash" value="'+prefill+'">'+button('recoverCheckoutV8','Verify transaction')+'</details>':'')+'</section>';
  }
  if(r.checkout)return '<section class="info"><h2>Fund Play by Link</h2>'+
   '<p>'+e.formatEther(r.checkout.amount)+' SepETH for this match’s gas. Once the arena is created, pay with '+(data.creditChoice?'existing cZAMAMock or ':'')+'ZAMAMock.</p>'+
@@ -383,6 +402,11 @@ function roomPanel(r){
  const status=missing?'Waiting for '+missing+' more wallet '+(missing===1?'player.':'players.'):
   !r.host?'Waiting for the organizer to launch.':budget?.reason||(!budget?'Calculating exact Sepolia gas…':
   enough?(useV8Checkout?'All costs ready · Approve & launch in 1 click.':'Ready to start on Sepolia.'):'The sponsor has no match slots available.');
+ const savedCheckout=r.host?pendingCheckoutV8(r.id):null;
+ const checkoutRecovery='<details'+(savedCheckout||r.checkoutError?' open':'')+'><summary>Already sent checkout transaction?</summary>'+
+  (savedCheckout?'<p><small>Pending browser transaction: <a rel="noreferrer" target="_blank" href="https://sepolia.etherscan.io/tx/'+savedCheckout.hash+'">'+short(savedCheckout.hash)+' ↗</a></small></p>':'')+
+  '<input id="checkout-hash" aria-label="Checkout transaction hash" placeholder="0x… transaction hash" value="'+(savedCheckout?.hash||'')+'">'+
+  button('recoverCheckoutV8','Verify transaction')+'</details>';
  const checkoutBlock=useV8Checkout
   ?'<div class="link-payment"><div class="tag">UNIFIED MATCH CHECKOUT · ALL COSTS</div>'+
    '<p><b>Troops &amp; Reserve:</b> '+cash(economy.territory)+' cZAMAMock/seat · <b>Prize Pool:</b> '+cash(economy.prizePool)+' cZAMAMock · <b>Fee:</b> '+cash(economy.fee)+' cZAMAMock/seat</p>'+
@@ -394,7 +418,7 @@ function roomPanel(r){
     'First-time setup: 1-time '+(encrypted?'cZAMAMock operator':'ZAMAMock')+' approval + 1 launch transaction. Future matches launch in 1 click.')+'</small></p>'+
    (r.checkoutError?'<p class="red" role="status">'+r.checkoutError+'</p>':'')+
    '<div class="options">'+button('checkoutV8',ready1Click?'Confirm & Launch Match (1 tx)':'Enable 1-Click & Launch Match','cta',!r.ready||!enough)+
-   button('cancel','Cancel lobby','red')+'</div></div>'
+   button('cancel','Cancel lobby','red')+'</div>'+((r.ready||savedCheckout||r.checkoutError)?checkoutRecovery:'')+'</div>'
   :(r.host?(budget?.required?'<p>Estimated match reserve: '+e.formatEther(budget.required)+' SepETH'+
    (c.funding==='maker'?'':' · Available: '+e.formatEther(budget.available)+' SepETH')+'.</p>':'')+
    '<div class="options">'+button('start',c.funding==='maker'?'Approve funding quote':'Sign match start','cta',!r.ready||!enough)+
@@ -448,6 +472,7 @@ async function runCheckoutV8(r,recover){
   const hash=$('checkout-hash')?.value.trim();
   if(!e.isHexString(hash,32))throw Error('Enter a valid Sepolia transaction hash.');
   await request('checkoutSubmit',{id:r.id,hash});
+  clearPendingCheckoutV8(r.id);
   msg('Checkout submitted! Checking confirmation on Sepolia…');
   await refresh(true);
   return;
@@ -514,10 +539,45 @@ async function runCheckoutV8(r,recover){
  const hash=await mm.request({method:'eth_sendTransaction',params:[{
   from:actor,to:q.checkoutV8,value:e.toQuantity(BigInt(q.gasWei)),data:txData
  }]});
- await request('checkoutSubmit',{id:r.id,hash});
+ savePendingCheckoutV8(r.id,{hash,actor,orderKey:q.orderKey,revision:r.revision});
+ try{
+  await request('checkoutSubmit',{id:r.id,hash});
+  clearPendingCheckoutV8(r.id);
+ }catch(err){
+  if(/revert|does not match|Encrypted payment declined|This room is not waiting/i.test(err.message))clearPendingCheckoutV8(r.id);
+  throw err;
+ }
  checkoutState=null;
  msg('Checkout submitted! Confirming on Sepolia and launching arena automatically.');
  await refresh(true);
+}
+async function recoverPendingCheckouts(info){
+ if(jury||!info?.actor||!info.v8Ready)return;
+ for(const g of info.games??[])clearPendingCheckoutV8(g.id);
+ for(const r of info.rooms??[]){
+  const saved=pendingCheckoutV8(r.id);
+  if(!saved)continue;
+  if(saved.actor&&saved.actor!==info.actor)continue;
+  if(!r.host||r.config.funding!=='maker'){clearPendingCheckoutV8(r.id);continue}
+  if(r.checkout?.v8&&(r.checkout.confirmed||(r.checkout.hash===saved.hash&&!r.checkout.error))){
+   clearPendingCheckoutV8(r.id);continue;
+  }
+  const attemptKey=r.id+':'+saved.hash;
+  if(autoCheckoutTried.has(attemptKey))continue;
+  autoCheckoutTried.add(attemptKey);
+  try{
+   await request('checkoutSubmit',{id:r.id,hash:saved.hash});
+   clearPendingCheckoutV8(r.id);
+   msg('Recovered pending checkout transaction! Confirming on Sepolia…');
+   await refresh(true);
+   return;
+  }catch(err){
+   if(/revert|does not match|Encrypted payment declined|This room is not waiting|not enabled/i.test(err.message)){
+    clearPendingCheckoutV8(r.id);
+   }
+   msg(err.message);
+  }
+ }
 }
 async function refresh(force=false){
  const v=++version;
@@ -542,6 +602,7 @@ async function refresh(force=false){
  if(mode==='credits'&&(initial||force))await updateCreditAccount();
  render();
  if(mode==='room'&&info.v8Ready&&info.actor)void updateCheckoutStatus();
+ if(!jury&&info.v8Ready&&info.actor)void recoverPendingCheckouts(info);
 }
 function reset(){
  login='';sessionStorage.removeItem('ranked.lobby');mode='home';selected=null;

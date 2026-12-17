@@ -1,11 +1,11 @@
-# cipheX Ranked v7 · Google Cloud Deployment Guide (`us-central1`)
+# cipheX Ranked v8 / v7 · Google Cloud Deployment Guide (`us-central1`)
 
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
-This guide deploys a **clean Ranked v7** instance of cipheX on Google Cloud (`us-central1`) with:
+This guide deploys a **clean Ranked v7 / v8** instance of cipheX on Google Cloud (`us-central1`) with:
 - A stable public HTTPS URL independent of your local PC.
 - **Zero migrated games** (clean empty `/matches` and `/secrets` volumes on Persistent Disk).
-- **Fresh, isolated Sepolia Ranked v7 smart contracts** (all 8 core contracts + `LinkCredits`) provisioned without creating a dummy match.
+- **Fresh, isolated Sepolia Ranked v7 smart contracts** (all 8 core contracts + `LinkCredits`) and optional **Ranked v8 contracts** (`GameFactoryV8` + `MatchCheckoutV8` reusing `RankArenaV7`) provisioned without creating a dummy match.
 - Hardened non-root containers, Google Secret Manager (`tmpfs`-only keeper key), per-IP API rate limiting, encrypted GCS backups, and reproducible Windows PowerShell `gcloud` scripts.
 
 ---
@@ -132,7 +132,7 @@ gcloud secrets versions add ciphex-backup-passphrase `
 Remove-Item .\var\backup.pass -Force
 ```
 
-### Step 3 — Configure DNS, Build Images & Deploy Ranked v7
+### Step 3 — Configure DNS, Build Images & Deploy Ranked
 
 Point your domain's `A` record to the VM external IP printed in Step 1, then deploy:
 
@@ -144,6 +144,8 @@ Point your domain's `A` record to the VM external IP printed in Step 1, then dep
   -Organizers "0xYOUR_ORGANIZER_WALLET" `
   -SoloRpc "https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY"
 ```
+
+*(Optional: pass `-FactoryV8 "0x..."` and `-CheckoutV8 "0x..."` if pinning pre-deployed `GameFactoryV8` and `MatchCheckoutV8` addresses in `/etc/ciphex/.env` via `CIPHEX_FACTORY_V8` and `CIPHEX_CHECKOUT_V8` instead of reading `/secrets/ranked-v8-deployment.json`.)*
 
 What `deploy.ps1` does:
 1. Submits `.` to Cloud Build (`.gcloudignore` automatically excludes `.git/`, `.env*`, `var/`, and local `*.mp4` files) and pushes `app:<GIT_SHA>` to Artifact Registry.
@@ -168,6 +170,28 @@ This writes `/var/lib/ciphex/secrets/ranked-v7-deployment.json` and `/var/lib/ci
 - `ready: true`, `creditChoice: true`, `rankedVersion: 7`
 - **0 games and 0 rooms** (completely clean lobby)
 - **Sponsored**, **Player-funded**, and encrypted **Play by Link** all enabled immediately.
+
+### Step 5 — Upgrade to Ranked v8 (`GameFactoryV8` + `MatchCheckoutV8`)
+
+Ranked v8 reuses your deployed `RankArenaV7` implementation and six v7 libraries from `/var/lib/ciphex/secrets/ranked-v7-deployment.json`, adding:
+- **1-click checkout (`MatchCheckoutV8`)**: Game Makers fund SepETH gas prepayment and the entire match stake (`cZAMAMock` or `ZAMAMock`) in a single checkout transaction, with automatic on-chain decline recovery and transaction-hash verification.
+- **Mixed multiplayer seats (`GameFactoryV8`)**: Supports solo guest, all-guest multiplayer, and mixed registered-wallet + browser-guest rooms (plus wallet-only 1-click maker funding).
+
+Run a **safe dry run** first (checks sponsor SepETH balance, `RankArenaV7` model, `signerQueue` nonce sync, and gas estimates without broadcasting):
+
+```powershell
+.\deploy\gcp\provision-v8.ps1 -ProjectId "YOUR_GCP_PROJECT_ID"
+```
+
+Once verified, broadcast `GameFactoryV8` and `MatchCheckoutV8` (prompts for `DEPLOY-V8`, stops `ciphex-app-1` briefly so `/matches/treasury/transactions.json` has a single writer, writes `/var/lib/ciphex/secrets/ranked-v8-deployment.json`, and restarts `ciphex.service`):
+
+```powershell
+.\deploy\gcp\provision-v8.ps1 -ProjectId "YOUR_GCP_PROJECT_ID" -Broadcast
+```
+
+Once provisioned (or configured via `CIPHEX_FACTORY_V8` and `CIPHEX_CHECKOUT_V8`), `/api` reports `rankedVersion: 8`, `v8Ready: true`, `factoryV8`, and `checkoutV8`.
+
+*(Reference Sepolia v8 contracts verified `exact_match`: `GameFactoryV8` [`0xF0dfc929e62D8c9dcBBf5dAb36970F4C1816C1fF`](https://sepolia.etherscan.io/address/0xF0dfc929e62D8c9dcBBf5dAb36970F4C1816C1fF) and `MatchCheckoutV8` [`0x674B1BD5C9655f88b96badFcbC59dC1693d283F9`](https://sepolia.etherscan.io/address/0x674B1BD5C9655f88b96badFcbC59dC1693d283F9).)*
 
 ---
 
@@ -229,13 +253,13 @@ curl.exe -s -o NUL -w "spoofed_origin:%{http_code}`n" -X POST "https://YOUR_DOMA
   -H "Origin: https://evil.example" -H "X-Ranked: 1" -H "Content-Type: application/json" `
   -d '{"op":"list","scope":"jury"}'
 
-# 4. Verify clean v7 API state (ready: true, creditChoice: true, rankedVersion: 7, games: [])
+# 4. Verify clean API state (ready: true, creditChoice: true, rankedVersion: 8 when v8 is active, games: [])
 curl.exe -s -X POST "https://YOUR_DOMAIN/api" `
   -H "Origin: https://YOUR_DOMAIN" -H "X-Ranked: 1" -H "Content-Type: application/json" `
   -d '{"op":"list","scope":"jury"}'
 ```
 
 Also verify in a browser (desktop + mobile):
-- `/` shows the Ranked v7 landing showcase, prominent **Play cipheX** and **Watch Jury Replays** buttons, FHEVM explanation, GitHub link, and verbatim Zama disclaimer.
+- `/` shows the Ranked showcase (`RANKED V8` when v8 is provisioned), prominent **Play cipheX** and **Watch Jury Replays** buttons, FHEVM explanation, GitHub link, and verbatim Zama disclaimer.
 - `/player` connects MetaMask on Sepolia (`11155111`) with prompt `cipheX · Lobby · https://YOUR_DOMAIN`.
-- Controlled restart (`sudo systemctl restart ciphex.service`) preserves `/var/lib/ciphex/secrets/ranked-v7-deployment.json`, `ranked-link-credits.json`, and all match state.
+- Controlled restart (`sudo systemctl restart ciphex.service`) preserves `/var/lib/ciphex/secrets/ranked-v7-deployment.json`, `ranked-v8-deployment.json`, `ranked-link-credits.json`, and all match state.

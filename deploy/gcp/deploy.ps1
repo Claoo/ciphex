@@ -30,6 +30,8 @@ param(
   [string]$Backing = '0x9216F67a276B4bf1D883C4Ec24095C2bc53C2ef4',
   [string]$Wrapper = '0xf2D628d2598aF4eAF94CB76a437Ff86CA78FfbFB',
   [string]$LinkCredits = '',
+  [string]$FactoryV8 = '',
+  [string]$CheckoutV8 = '',
   [string]$MaxGasEth = '0.005',
   [string]$SoloRpc = 'https://ethereum-sepolia-rpc.publicnode.com',
 
@@ -126,6 +128,8 @@ try {
     "CIPHEX_BACKING=$Backing"
     "CIPHEX_WRAPPER=$Wrapper"
     "CIPHEX_LINK_CREDITS=$LinkCredits"
+    "CIPHEX_FACTORY_V8=$FactoryV8"
+    "CIPHEX_CHECKOUT_V8=$CheckoutV8"
     "CIPHEX_ORGANIZERS=$Organizers"
     "CIPHEX_MAX_GAS_ETH=$MaxGasEth"
     "SOLO_RPC=$SoloRpc"
@@ -199,3 +203,5 @@ try {
 
 Write-Host "`nDeployment complete! Next step (for fresh Ranked v7 + LinkCredits contracts with 0 games):" -ForegroundColor Cyan
 Write-Host "  .\deploy\gcp\provision-v7.ps1 -ProjectId $ProjectId"
+Write-Host "Or to provision Ranked v8 (GameFactoryV8 + MatchCheckoutV8) on top of v7:" -ForegroundColor Cyan
+Write-Host "  .\deploy\gcp\provision-v8.ps1 -ProjectId $ProjectId"

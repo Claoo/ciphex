@@ -6,7 +6,7 @@
 
 cipheX is a turn-based hex strategy game for two to eight human or NPC players. The board and ownership are public. Zama's FHEVM keeps troop counts, XKey fragments, X fragments and Safe Retreat Code progress encrypted on Sepolia during play.
 
-**Ranked v7** uses the same rules for all new matches. Capture systems to assemble XKey and decode X. A duplicate XKey fragment from a newly captured system fills a missing Safe Retreat Code piece. To win, submit the correct X and complete the code. The code also protects eligible human players' remaining troops and reserve at settlement.
+**Ranked v8** builds on the same on-chain game rules (`RankArenaV7`) with **1-click checkout** (`MatchCheckoutV8`) and **mixed multiplayer seats** (`GameFactoryV8`). Capture systems to assemble XKey and decode X. A duplicate XKey fragment from a newly captured system fills a missing Safe Retreat Code piece. To win, submit the correct X and complete the code. The code also protects eligible human players' remaining troops and reserve at settlement.
 
 ## Watch a game without a wallet
 
@@ -16,7 +16,7 @@ Open a completed game in **Jury**, select **Watch replay**, then choose a player
 - [Crux v4](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-6f3f71017251570b078a4dba) shows the earlier victory rule. [Final result on Sepolia](https://sepolia.etherscan.io/tx/0x04a93ebc067aaece76b79f62be983763ee9e2365f09efc7c8f08069482c5a898)
 - [Orion v6](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-61bfae2cbdb3f5837f51f5aa) shows the Safe Retreat Code rule also used in v7. [Final move on Sepolia](https://sepolia.etherscan.io/tx/0xcc2ac1e98057b0ad2881ddbac4e5830642906aaaf71848548b32879d1f9d99f1)
 
-The live Ranked v7 server is hosted on Google Cloud at [ciphex-v7.duckdns.org](https://ciphex-v7.duckdns.org) and starts clean on v7; completed matches appear automatically in **Jury**. The historical v4 and v6 links above document earlier deployments.
+The live server is hosted on Google Cloud at [ciphex-v7.duckdns.org](https://ciphex-v7.duckdns.org) and runs cleanly on Ranked v8 (with v7 core arena rules); completed matches appear automatically in **Jury**. The historical v4 and v6 links above document earlier deployments.
 
 ## Choose a match
 
@@ -26,7 +26,7 @@ Configured organizers can start sponsored or player-funded rooms. Other players 
 | --- | --- | --- |
 | Sponsored | The sponsor covers the arena and gas. This includes NPC-only demos and sponsored guest seats. | Registered humans use a wallet. A guest uses a private link. |
 | Player-funded | Each human deposits cZAMAMock and pays the gas for that deposit. The sponsor covers NPCs, neutral systems and move gas. | Each human needs a registered Sepolia wallet, shielded credits and SepETH. |
-| Play by Link | The Game Maker prepays gas in SepETH and pays from existing cZAMAMock or converts ZAMAMock directly into the arena. | One guest can play against NPCs in a browser without a wallet or payment. |
+| Play by Link / 1-Click Funded | In **Ranked v8**, the Game Maker funds SepETH gas and the full stake in **one checkout transaction** (`MatchCheckoutV8`) using existing `cZAMAMock` or wrapping `ZAMAMock` directly. | Supports solo browser guests, all-guest multiplayer, wallet-only maker-funded rooms, and mixed wallet + guest multiplayer seats. |
 
 Select a system to center the board and see its actions. **Attack** targets an opposing or neutral system. **Transfer** moves troops from neighboring systems you own. **Reinforce** draws from your reserve.
 
@@ -36,16 +36,16 @@ Use **Choose wallet** or **Switch wallet** to select a MetaMask account before s
 
 In **Game Credits**, enter a larger amount and select **Shield and get credits** once. Choose **cZAMAMock** under **Play by Link payment** to reuse those credits. The browser remembers this choice separately for each wallet. You can change it on the match card before submitting payment. The last conversion shown in this browser is a receipt. It does not show how much remains.
 
-With **cZAMAMock**, the browser encrypts the stake and submits one ERC-7984 transfer. [LinkCredits](ranked/contracts/LinkCredits.sol) forwards the exact stake to the designated arena. The wrapper refunds rejected transfers, including duplicate payments by the same maker through this receiver. Only the funding result is decrypted. The stake schedule, wallet addresses and SepETH gas remain public. A successful transaction alone does not establish that the arena received the funds.
+With **cZAMAMock**, the browser encrypts the stake and submits one ERC-7984 transfer. In Ranked v8, [MatchCheckoutV8](ranked/contracts/MatchCheckoutV8.sol) receives the stake alongside SepETH gas prepayment in a single checkout order and forwards both once the arena opens (with encrypted decline detection and automatic retry/recovery). In legacy v7, [LinkCredits](ranked/contracts/LinkCredits.sol) forwards the exact stake to the designated arena. The wrapper refunds rejected transfers, including duplicate payments by the same maker through this receiver. Only the funding result is decrypted. The stake schedule, wallet addresses and SepETH gas remain public. A successful transaction alone does not establish that the arena received the funds.
 
-### Play by Link
+### 1-Click Checkout & Play by Link (Ranked v8)
 
-1. Connect the Game Maker wallet in **Player**, select **Create Play by Link**, choose the map and rounds, then approve the quote.
-2. Select **Prepay gas**. After two Sepolia confirmations and when a slot is available, the server creates the arena.
-3. In **My matches**, choose **cZAMAMock** to spend existing credits or **ZAMAMock** to wrap public tokens directly into the arena. Verify the wallet and amount on the card, then select **Pay**. The public token path may require an approval first.
-4. Once the map opens, select **Copy Play by Link** and send it privately. The first browser session to claim the link gets the seat. Copying a new link before anyone joins invalidates the previous one. The guest should return with the same browser profile and keep its site data.
+1. Connect the Game Maker wallet in **Player**, choose the map, rounds, total human seats, and how many seats should be **browser guests** (`0` for wallet-only maker funding, or `1..N` for solo/mixed/all-guest Play by Link).
+2. Select **1-Click Funded (Maker)**, choose **cZAMAMock** (existing shielded credits) or **ZAMAMock** (wrap public tokens directly), and review the quote.
+3. Select **Pay** to submit the single Sepolia checkout transaction (`MatchCheckoutV8`). If the page reloads or a quote expires after broadcast, **Verify transaction** (or automatic pending-hash recovery) lets you confirm the on-chain receipt without paying twice.
+4. Once confirmed and when a match slot is ready, the server creates the arena via `GameFactoryV8` and forwards the checkout funds. Copy individual **guest links** (or share public open-guest seats) for wallet-free players, while registered wallet players join with MetaMask.
 
-The Game Treasury receives arena payouts and keeps unused gas prepayment. If a payment was already sent, use the transaction verification option with its hash before paying again.
+The Game Treasury receives arena payouts and keeps unused gas prepayment. If a payment was already sent, always use **Verify transaction** with its hash before paying again. In mixed rooms, wallet seats receive payouts at their registered MetaMask addresses while guest seats route payouts to the Game Treasury.
 
 ### Player-funded entries
 
@@ -55,17 +55,19 @@ A 30-round entry costs 32.5 cZAMAMock. Of that, 15 covers initial troops and res
 
 A human winner receives the prize pool. An NPC victory or a finish without a winner returns each human's prize contribution. Withdrawals with a complete Safe Retreat Code pay immediately. Before play, cancelled entries are refunded. After play starts, a unanimous cancellation caps each refund at the original deposit minus any withdrawal already paid. An insufficient balance is shared in proportion to those caps, rounded down to the wrapper's smallest unit.
 
-## Ranked v7 on Sepolia
+## Ranked v8 & v7 on Sepolia
 
-The organizer or Game Maker signs the funding terms for each new match. The factory creates a separate arena clone and fixes its funding mode in the same transaction. Only player-funded arenas collect personal deposits.
+The organizer or Game Maker signs the funding terms for each new match. The factory creates a separate arena clone and fixes its funding mode in the same transaction. Only player-funded arenas collect personal deposits. Ranked v8 adds `GameFactoryV8` and `MatchCheckoutV8` (verified `exact_match` on Sepolia) on top of the existing `RankArenaV7` implementation and libraries.
 
-| Hosted contract | Address | Deployment |
+| Hosted contract | Address | Deployment / Verification |
 | --- | --- | --- |
+| GameFactoryV8 | [`0xF0dfc929e62D8c9dcBBf5dAb36970F4C1816C1fF`](https://sepolia.etherscan.io/address/0xF0dfc929e62D8c9dcBBf5dAb36970F4C1816C1fF) | Block 12353684 · Sourcify `exact_match` |
+| MatchCheckoutV8 | [`0x674B1BD5C9655f88b96badFcbC59dC1693d283F9`](https://sepolia.etherscan.io/address/0x674B1BD5C9655f88b96badFcbC59dC1693d283F9) | Block 12353685 · Sourcify `exact_match` |
 | RankArenaV7 implementation | [`0xf5FF663dB8bcD6F6613462173679b406b98e8de5`](https://sepolia.etherscan.io/address/0xf5FF663dB8bcD6F6613462173679b406b98e8de5) | [Block 12352131](https://sepolia.etherscan.io/tx/0xf9ab7d0db916cc33f4d1febfc0d3080af5b228881df09994c02f1d1bd2160095) |
-| GameFactory | [`0xbcEF794e1F3993e6c2f8FEe8C65954A1d28dF7A2`](https://sepolia.etherscan.io/address/0xbcEF794e1F3993e6c2f8FEe8C65954A1d28dF7A2) | [Block 12352132](https://sepolia.etherscan.io/tx/0x1ea32b884e690feb97a5d28aa976fb345675bece4852133a399090767acc3bd7) |
-| LinkCredits | [`0x8ab74aeFd8Bd902f41a2Ff1dD7C9365f576A5835`](https://sepolia.etherscan.io/address/0x8ab74aeFd8Bd902f41a2Ff1dD7C9365f576A5835) | [Block 12352134](https://sepolia.etherscan.io/tx/0x179fe408ed319fec91df5410a4f0511da67265e57c2c1a0c88ec70a39e7d8e54) |
+| GameFactory (v7) | [`0xbcEF794e1F3993e6c2f8FEe8C65954A1d28dF7A2`](https://sepolia.etherscan.io/address/0xbcEF794e1F3993e6c2f8FEe8C65954A1d28dF7A2) | [Block 12352132](https://sepolia.etherscan.io/tx/0x1ea32b884e690feb97a5d28aa976fb345675bece4852133a399090767acc3bd7) |
+| LinkCredits (v7) | [`0x8ab74aeFd8Bd902f41a2Ff1dD7C9365f576A5835`](https://sepolia.etherscan.io/address/0x8ab74aeFd8Bd902f41a2Ff1dD7C9365f576A5835) | [Block 12352134](https://sepolia.etherscan.io/tx/0x179fe408ed319fec91df5410a4f0511da67265e57c2c1a0c88ec70a39e7d8e54) |
 
-These contracts are linked against a dedicated set of six shared v7 libraries (`RankBoard`, `RankSecrets`, `Settlement`, `RankCombat`, `RankAwards`, `RankEntry`) provisioned via [deploy-v7-contracts.mjs](ranked/deploy-v7-contracts.mjs) with zero preloaded matches. The contract tests below use mock FHE. The linked v4/v6 replays document earlier deployments.
+These contracts are linked against a dedicated set of six shared v7 libraries (`RankBoard`, `RankSecrets`, `Settlement`, `RankCombat`, `RankAwards`, `RankEntry`) provisioned via [deploy-v7-contracts.mjs](ranked/deploy-v7-contracts.mjs) and extended to v8 via [deploy-v8-contracts.mjs](ranked/deploy-v8-contracts.mjs) with zero preloaded matches. The contract tests below use mock FHE. The linked v4/v6 replays document earlier deployments.
 
 ## Run locally
 
@@ -89,7 +91,7 @@ docker run --rm --network none --tmpfs /matches:mode=1777 --tmpfs /secrets:mode=
 
 The first build downloads npm dependencies and the Solidity compiler. Tests run with networking disabled. The contract suite exercises encrypted order binding, seat combinations, duplicate handling, victory requirements, refunds and settlement. The lobby test uses disposable signers and intercepts the transaction queue.
 
-For recovery tests, keep the last command's flags and temporary volumes. Replace only `check-lobby.mjs` with `check-publication-recovery.mjs`, `check-withdrawal-recovery.mjs` for v6 or `check-withdrawal-recovery.mjs --v7` for v7.
+For recovery and v8 checkout tests, keep the last command's flags and temporary volumes. Replace only `check-lobby.mjs` with `check-v8-checkout.mjs`, `check-publication-recovery.mjs`, `check-withdrawal-recovery.mjs` for v6 or `check-withdrawal-recovery.mjs --v7` for v7.
 
 ### Host matches on Sepolia
 
@@ -99,24 +101,26 @@ Use a dedicated sponsor funded with SepETH and an 18-decimal backing token. For 
 2. Set `CIPHEX_KEEPER_FILE` to a local file containing the dedicated Sepolia signer's hex key. The container's `node` user needs read access. The Compose overlay mounts the file read-only. Keep the key and both match volumes private.
 3. Run `docker compose -f compose.yaml -f compose.sepolia.yaml up --build`. In Player, connect an organizer wallet, create a regular room and sign the start terms. The first signed start provisions the shared contracts within the displayed gas cap. Play by Link becomes available once the factory is ready.
 
-For optional encrypted Play by Link funding, deploy [LinkCredits](ranked/contracts/LinkCredits.sol) with your ERC-7984 wrapper, your v7 factory and your v4 factory (use the zero address if there is no v4 deployment). Set `CIPHEX_LINK_CREDITS` to that receiver and restart your app. Without this setting, the standalone app supports direct ZAMAMock conversion for Play by Link. Player-funded entries always use shielded credits.
+For Ranked v8, provision `GameFactoryV8` and `MatchCheckoutV8` with [deploy-v8-contracts.mjs](ranked/deploy-v8-contracts.mjs) (or set `CIPHEX_FACTORY_V8` and `CIPHEX_CHECKOUT_V8` in `.env` to existing verified deployments). For optional legacy v7 encrypted Play by Link funding, deploy [LinkCredits](ranked/contracts/LinkCredits.sol) with your ERC-7984 wrapper, your v7 factory and your v4 factory (use the zero address if there is no v4 deployment) and set `CIPHEX_LINK_CREDITS`. Without v8 or `LinkCredits`, the standalone app supports direct ZAMAMock conversion for Play by Link. Player-funded entries always use shielded credits.
 
 The server checks the chain ID, the wrapper's underlying asset and conversion rate, and the funded amount in the confirmed transfer. The sponsor signs deployment, play, publication and settlement transactions. Its backing balance and reserved gas limit how many matches can start.
 
 ### Deploy on Google Cloud
 
-The production Ranked v7 deployment runs on a single Compute Engine VM (`us-central1`) with Docker Compose, automatic Let's Encrypt HTTPS + per-IP API rate limiting via Caddy, RAM-only `tmpfs` Secret Manager key loading, IAP-only SSH, and scheduled AES-256 encrypted backups to Cloud Storage.
+The production Ranked deployment runs on a single Compute Engine VM (`us-central1`) with Docker Compose, automatic Let's Encrypt HTTPS + per-IP API rate limiting via Caddy, RAM-only `tmpfs` Secret Manager key loading, IAP-only SSH, and scheduled AES-256 encrypted backups to Cloud Storage.
 
 - Full architecture, cost breakdown, and Windows PowerShell `gcloud` runbook: [docs/google-cloud-deployment.md](docs/google-cloud-deployment.md)
 - Reproducible scripts and Compose/Caddy/systemd templates: [deploy/gcp/](deploy/gcp)
 - Standalone resumable Sepolia v7 + `LinkCredits` contract deployer (with `--dry-run` default): [ranked/deploy-v7-contracts.mjs](ranked/deploy-v7-contracts.mjs)
+- Standalone `signerQueue`-synced Ranked v8 (`GameFactoryV8` + `MatchCheckoutV8`) deployer & GCP helper (`DEPLOY-V8` confirmation + safe `ciphex-app-1` stop): [ranked/deploy-v8-contracts.mjs](ranked/deploy-v8-contracts.mjs), [deploy/gcp/provision-v8.ps1](deploy/gcp/provision-v8.ps1)
 
 ## Code and confidentiality
 
 | Component | Responsibility |
 | --- | --- |
 | [Player and Jury PWA](ranked/public) | Renders public and authorized views, encrypts order amounts through the Zama SDK and signs orders through a session key. |
-| [GameFactory](ranked/contracts/GameFactory.sol) | Creates arena clones, binds seat controllers and verifies session authorization. |
+| [GameFactory](ranked/contracts/GameFactory.sol) & [GameFactoryV8](ranked/contracts/GameFactoryV8.sol) | Create arena clones, bind wallet and guest seat controllers, and verify session authorization. |
+| [MatchCheckoutV8](ranked/contracts/MatchCheckoutV8.sol) | Escrows 1-click SepETH gas prepayment + `cZAMAMock` / `ZAMAMock` stakes and forwards them on arena creation. |
 | [RankArena and libraries](ranked/contracts/RankArena.sol) | Enforce legal turns and capture, evaluate encrypted combat and puzzle rules, verify the public decryption proof and handle settlement. |
 | [Ranked API](ranked/server.mjs) | Runs NPCs, requests permitted decryptions and public results, and publishes replay progress after a finish. |
 | [Treasury](arena/treasury.mjs) | Serializes shared funding, journals Sepolia sends and enforces the gas budget. |

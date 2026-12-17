@@ -50,9 +50,10 @@ export function present(room,address,code){
  const invitation=seats.findIndex(s=>!s.address&&(address&&s.invite===address||code&&code===s.code&&(!s.invite||s.invite===address)));
  if(state==='paying'&&host)return {id,config,revision,host,member,invitation:-1,openPublicSeats:0,checkout:room.checkout};
  if(state!=='waiting'||(!member&&config.visibility==='private'&&invitation<0))return null;
+ const allGuests=config.humans>0&&guestSeatsOf(config).length===config.humans;
  const humanSeats=seats.map((s,i)=>({
     address:s.address,guest:Boolean(s.guest||config.guest&&!config.guestMask&&i===0),
-    mine:config.guest&&!config.guestMask?host:(!s.guest&&!!address&&s.address===address),
+    mine:allGuests?(host&&i===0):(!s.guest&&!!address&&s.address===address),
     reserved:!!s.invite,eligible:!member&&!s.address&&(!address||!seats.some(x=>x!==s&&x.invite===address))&&
      ((s.invite?s.invite===address:config.visibility==='public')||invitation===i),
     ...(host&&!s.address?{code:s.code,invite:s.invite}:{})
@@ -96,7 +97,8 @@ export function update(room,actor,cmd){
   }
   seat.address=actor;seat.invite=null;seat.code=random();break;
  case 'position':{
-  const own=room.config.guest&&!room.config.guestMask&&host?0:room.seats.findIndex(s=>!s.guest&&s.address===actor);
+  const allGuests=room.config.humans>0&&guestSeatsOf(room.config).length===room.config.humans;
+  const own=allGuests&&host?0:room.seats.findIndex(s=>!s.guest&&s.address===actor);
   check(own>=0&&Number.isInteger(cmd.position)&&present(room,actor)?.positions[cmd.position]?.canMove,'That capital is unavailable.');
   chooseCapital(room,own,cmd.position);break;
  }
@@ -113,17 +115,18 @@ export function update(room,actor,cmd){
 export function startMessage(r,wei,nonce){
  const {name,stake,territory,prize,fee,prizePool,perPlayer,sponsored}=lookup(r.config);
  const ownFunds=playerFunded(r.config);
+ const guests=guestSeatsOf(r.config).length;
  const ranked=r.config.version>=4
-  ?['Ranked v'+r.config.version+(ownFunds?' / player-funded entry':r.config.version===7&&r.config.funding==='maker'?' / maker-funded guest':' / sponsored payouts')+' / neutrals start with 0–2 troops',
+  ?['Ranked v'+r.config.version+(ownFunds?' / player-funded entry':r.config.version===7&&r.config.funding==='maker'?(' / maker-funded'+(guests>1?' guests':guests===1?' guest':'')):' / sponsored payouts')+' / neutrals start with 0–2 troops',
     ...(r.config.version>=5?['Win by decoding X and completing the Safe Retreat Code.',
       'A newly found duplicate XKey fragment fills one missing Safe Retreat Code piece.']:[]),
     'Per seat: '+territory+' position / '+prize+' prize / '+fee+' game fee in cZAMAMock',
     'Prize pool: '+prizePool+' cZAMAMock. Human winner receives the full pool.',
     (ownFunds?'NPC win or no winner: each human gets their own prize contribution back.':'NPC win or no winner: prize contributions return to the sponsor.'),
-    r.config.guest?(r.config.visibility==='public'?'One browser guest via the public Open Games board. All payouts go to the sponsor.':'One browser guest via a private link. All payouts go to the sponsor.'):
+    guests?(guests>1?(guests+' browser guests via '+(r.config.visibility==='public'?'the public Open Games board. ':'private links. ')+(r.config.humans>guests?'Guest payouts go to the sponsor; wallet players receive their own payouts.':'All payouts go to the sponsor.')):(r.config.visibility==='public'?'One browser guest via the public Open Games board. ':'One browser guest via a private link. ')+(r.config.humans>1?'Guest payouts go to the sponsor; wallet players receive their own payouts.':'All payouts go to the sponsor.')):
      ((r.config.version===5||r.config.version>=7)?'Safe Retreat Code recovery':'U-protected value')+' and prizes for humans go to the registered MetaMask wallets.',
     'Confirmed payout amounts appear in the final match results.',
-    r.config.funding==='maker'?'The Game Maker funds all seats. The guest pays nothing.':
+    r.config.funding==='maker'?('The Game Maker funds all seats.'+(guests>1?' Guests pay nothing.':guests===1?' The guest pays nothing.':'')):
      ownFunds?'Each human funds '+perPlayer+' cZAMAMock from their wallet. Deposits close one hour after the arena is created.':'The sponsor funds all seats. Personal deposits: 0.',
     ...(ownFunds?['Before play, cancelled entries are refunded. After start, refunds use the available balance, minus prior withdrawals.']:[]),
     'The signed gas cap includes any required shared deployments.']

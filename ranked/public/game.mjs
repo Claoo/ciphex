@@ -68,6 +68,7 @@ function stage(){
  if(g.stage==='payout')return g.pause||'Zama · confirming the transferred amounts';
  if(g.stage==='deposits')return g.pause||'Waiting for confirmed player deposits';
  if(g.stage==='confirm deposits')return g.pause||'Sepolia · confirming all player deposits';
+ if(g.stage==='forward checkout')return g.pause||'Sepolia · forwarding checkout to arena';
  const [k,v]=g.stage.split(' ');
  if(k==='award')return g.pause||'Sepolia · settling seat '+(Number(v)+1)+' / '+m.n;
  return (!online?'Connection lost':busy||g.pause||stages[k]||({deploy:'Deploying contract · '+v,seed:'FHE generation · batch '+(1+plan.findIndex(x=>x.offset===Number(v)))+' / '+batches,act:'Sepolia · confirming the order',publish:'Sepolia · confirming result publication',grant:'Authorizing replay'}[k])||'Publishing '+k)
@@ -388,7 +389,8 @@ function gameScreen(){
   ?(g.stage==='deploy RankBoard'||g.receipts.some(t=>t.label==='deploy RankBoard')?7:g.config.version===5?4:3)
   :6;
  const extra=deploying?sharedDeployments:0;
- const setupTotal=4+batches+extra;
+ const forwardCheckout=g.config.funding==='maker'&&(g.stage==='forward checkout'||g.receipts.some(t=>t.label==='forward checkout')||(Boolean(g.addresses?.GameFactoryV8)&&g.stage!=='maker backing'));
+ const setupTotal=(forwardCheckout?3:4)+batches+extra;
  if(!f)return nav()+'<section class="card"><div class="mini">'+mapSvg(true)+'</div><div><div class="tag">'+m.name+' · '+m.cells.length+' systems</div><h2>'+(g.pause?'Setup is on hold':stage())+'</h2><progress max="'+setupTotal+'" value="'+g.receipts.length+'"></progress><p>'+g.receipts.length+' / '+setupTotal+' confirmed transactions · <span data-clock="'+g.since+'"></span></p><p>'+(g.pause?'You can return to this match at any time.':g.stage==='maker backing'?'The maker can complete payment in My matches.':mine()?'Your session is active. Waiting for the map to open.':'The server is preparing the map. You can return at any time.')+'</p>'+pauseHelp()+(!mine()&&!jury&&g.config.humans&&g.accounts.length===m.n?login():'')+'</div></section>'+ledger();
  const moves=g.frames.filter(x=>x.move),last=moves.at(-1)?.move,recap=turnRecap(f);
  const openCount=g.openGuestSeats?.length??(g.openGuest?1:0);
@@ -620,15 +622,18 @@ async function loginGuest(){
 async function recoverSession(state){
  if(jury||state.seat>=0&&session)return state;
  const stateGuests=state.guestSeats??(state.config.guest?[0]:[]);
- if(stateGuests.length&&state.frames.length&&guestKey()&&!guestRecoverFailed){
+ const seatIsGuest=state.seat>=0&&stateGuests.includes(state.seat);
+ const seatIsWallet=state.seat>=0&&!seatIsGuest;
+ const saved=sessionStorage.getItem(cache('authorization'));
+ const privateKey=sessionStorage.getItem(cache('play'));
+ const hasWalletAuth=stateGuests.length<state.config.humans&&Boolean(privateKey&&(ticket||saved));
+ if(stateGuests.length&&state.frames.length&&guestKey()&&!guestRecoverFailed&&!seatIsWallet&&(guestLink||seatIsGuest||!hasWalletAuth)){
   reconnecting??=loginGuest().then(()=>api('view')).catch(err=>{
    guestRecoverFailed=true;show(err.message);return state;
   }).finally(()=>{reconnecting=null});
   return reconnecting;
  }
- if(stateGuests.length===state.config.humans)return state;
- const saved=sessionStorage.getItem(cache('authorization'));
- const privateKey=sessionStorage.getItem(cache('play'));
+ if(stateGuests.length===state.config.humans||seatIsGuest)return state;
  if(!privateKey||(!ticket&&!saved))return state;
  reconnecting??=(async()=>{
   const mm=provider();

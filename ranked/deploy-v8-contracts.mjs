@@ -12,6 +12,38 @@ export const V7_MANIFEST = '/secrets/ranked-v7-deployment.json';
 export const V8_MANIFEST = '/secrets/ranked-v8-deployment.json';
 export const TREASURY_DIR = '/matches/treasury';
 export const TREASURY_JOURNAL = '/matches/treasury/transactions.json';
+const ADDRESS_RE = /^0x[0-9a-f]{40}$/i;
+
+export function buildV8DeploymentPlan(existing = {}) {
+  const state = existing ?? {};
+  const needFactory = !ADDRESS_RE.test(state.factoryV8 ?? '');
+  const needCheckout = !ADDRESS_RE.test(state.checkoutV8 ?? '');
+  const pending = [
+    ...(needFactory ? ['GameFactoryV8'] : []),
+    ...(needCheckout ? ['MatchCheckoutV8'] : []),
+  ];
+  const completed = [
+    ...(!needFactory ? ['GameFactoryV8'] : []),
+    ...(!needCheckout ? ['MatchCheckoutV8'] : []),
+  ];
+  return {
+    steps: ['GameFactoryV8', 'MatchCheckoutV8'],
+    completed,
+    pending,
+    needFactory,
+    needCheckout,
+    totalPending: pending.length,
+  };
+}
+
+export function verifyV8Manifest(state = {}) {
+  const required = ['factoryV8', 'checkoutV8'];
+  const missing = required.filter(key => !ADDRESS_RE.test(state?.[key] ?? ''));
+  return {
+    ok: missing.length === 0,
+    missing,
+  };
+}
 
 async function loadArtifact(name) {
   return JSON.parse(await readFile(new URL('./compiled/' + name + '.sol/' + name + '.json', import.meta.url), 'utf8'));
@@ -36,6 +68,7 @@ async function deployViaLedger(e, ledger, name, constructorArgs) {
 async function runCli(argv = process.argv.slice(2)) {
   const { ethers: e } = await import('ethers');
   const { ensureSepolia, newProvider, readRecord, signerQueue, writeRecord } = await import('../arena/chain.mjs');
+  const { fees } = await import('../arena/capacity.mjs');
 
   const broadcast = argv.includes('--broadcast');
   const dryRun = !broadcast || argv.includes('--dry-run');
@@ -58,8 +91,8 @@ async function runCli(argv = process.argv.slice(2)) {
   const pendingCount = Array.isArray(journal.pending) ? journal.pending.length : journal.pending ? 1 : 0;
   const lastReceipt = journal.receipts?.at(-1) ?? null;
 
-  const needFactory = !existing.factoryV8;
-  const needCheckout = !existing.checkoutV8;
+  const plan = buildV8DeploymentPlan(existing);
+  const { needFactory, needCheckout } = plan;
   const [feeData, balance, remoteNonce] = await Promise.all([
     provider.getFeeData(),
     provider.getBalance(sponsor),
@@ -111,7 +144,7 @@ async function runCli(argv = process.argv.slice(2)) {
   const ledger = await signerQueue(provider, {
     deploymentMargin: 15n,
     evidence: TREASURY_DIR,
-    budget: 10n ** 18n,
+    budget: rows => fees(rows) + e.parseEther('0.25'),
   });
   assert.equal(e.getAddress(ledger.address), sponsor, 'Keeper address mismatch');
   await ledger.reconcile();
@@ -142,6 +175,8 @@ async function runCli(argv = process.argv.slice(2)) {
   assert.equal(e.getAddress(await c.keeper()), sponsor, 'MatchCheckoutV8.keeper() mismatch');
   assert.equal(e.getAddress(await c.backing()), backing, 'MatchCheckoutV8.backing() mismatch');
   assert.equal(e.getAddress(await c.wrapper()), wrapper, 'MatchCheckoutV8.wrapper() mismatch');
+  const verified = verifyV8Manifest(state);
+  assert(verified.ok, `Incomplete v8 manifest: ${verified.missing.join(', ')}`);
 
   console.log('\n=== Ranked v8 Provisioning Complete (journal synced) ===');
   console.log(`GameFactoryV8:   ${state.factoryV8}`);

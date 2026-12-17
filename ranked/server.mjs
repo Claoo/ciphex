@@ -6,7 +6,7 @@ import {ethers as e} from 'ethers';
 import {payer,mock,wrap,verifyPayment,bankPath} from '../arena/treasury.mjs';
 import {readRecord,writeRecord,newProvider,keeperWallet} from '../arena/chain.mjs';
 import {checkFundingTurn} from '../arena/funding.mjs';
-import {maxPublishReverts,outstanding,projection,serialQueue,unresolvedRevert} from '../arena/capacity.mjs';
+import {cap,maxPublishReverts,outstanding,projection,serialQueue,unresolvedRevert} from '../arena/capacity.mjs';
 import {makeClient} from '../dist/client.js';
 import {decide,label} from './public/rules.mjs';
 import {linkedFactory} from '../arena/deployment.mjs';
@@ -482,7 +482,7 @@ async function play(){
   stage('npc');await save();
   const started=now();
   const {order,reason}=s.npcMemory
-   ?tactical(m,frame.owners,seat,frame.views[seat],s.npcMemory[seat-h],config.rounds-Math.floor((frame.slot-s.frames[0].slot)/n))
+   ?tactical(m,frame.owners,seat,frame.views[seat],s.npcMemory[seat-h],config.rounds-Math.floor((frame.slot-s.frames[0].slot)/n),{economy})
    :decide(m,frame.owners,seat,frame.views[seat]);
   master??=await makeClient(rpc);
   const {kind,target,parts}=order,sources=parts.map(([src])=>src);
@@ -889,7 +889,7 @@ async function roomBudget(room,status,estimateCreate=false){
   const needsV8=guestSeats.length>1||(guestSeats.length>0&&room.config.humans>1)||(room.config.funding==='maker'&&guestSeats.length===0);
   if(needsV8&&!v8Contracts?.factoryV8)return {reason:'Mixed multiplayer is waiting for the v8 Sepolia factory.'};
   if(room.config.funding==='maker'){
-   args.share=2_000_000_000_000_000n;args.balance=args.share;
+   args.share=cap;args.balance=cap;
    args.held=0;args.treasury=0;args.sponsored=0;
    if(!addresses.GameFactory)return {reason:'Play by Link is waiting for the shared Sepolia contracts.'};
   }
@@ -1016,7 +1016,7 @@ async function directoryApi(body,queue,status,preview,triggerActivate){
    (canHost||selfFunded(r.config)));
   const budget=selected?{id:selected.id,sponsor:payer,...await roomBudget(selected,supply)}:undefined;
   const allGames=Array.from(tables.values(),t=>t.summary(actor)).filter(t=>t.stage!=='cancelled').reverse();
-  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,creditChoice:Boolean(creditReceiver(7)),rankedVersion:7,
+  return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,creditChoice:Boolean(creditReceiver(7)),rankedVersion:v8Contracts?8:7,
     v8Ready:Boolean(v8Contracts?.factoryV8&&v8Contracts?.checkoutV8),checkoutV8:v8Contracts?.checkoutV8??null,factoryV8:v8Contracts?.factoryV8??null,
     budget,
     rooms:rooms.map(r=>present(r,actor,body.code)).filter(r=>r&&(!player||r.member||r.invitation>=0||r.openPublicSeats>0)),
@@ -1062,7 +1062,14 @@ async function directoryApi(body,queue,status,preview,triggerActivate){
    const economy=economyFor(r.config);
    const stakeCredits=Math.round(economy.stake*1e6);
    const q=r.v8Quote;
-   check(q&&q.revision===r.revision&&q.expires>now,'Checkout quote expired or lobby changed. Request a fresh quote.');
+   check(q&&q.revision===r.revision,'Checkout quote missing or lobby changed. Request a fresh quote.');
+   if(q.expires<=now){
+    const confirmed=await confirmedCheckoutPayment(provider,body.hash,{
+     from:actor,checkoutV8:v8Contracts.checkoutV8,room:r.id,orderKey:q.orderKey,
+     gasWei:BigInt(q.gasWei),credits:BigInt(q.credits),resultOf:decryptPublic
+    });
+    check(confirmed,'Checkout quote expired. Request a fresh quote or enter a confirmed checkout transaction.');
+   }
    r.gasWei=q.gasWei;
    r.state='paying';
    r.checkout={v8:true,to:v8Contracts.checkoutV8,amount:r.gasWei,credits:String(stakeCredits),

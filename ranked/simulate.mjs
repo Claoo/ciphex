@@ -40,7 +40,7 @@ export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='g
  const tacticalPolicy=policy==='tactical'||policy==='capital';
  const books=homes.map(()=>({}));
  const blockedStart=policy==='greedy'?0:homes.filter(src=>m.links[src].every(j=>j<0||capital-1<=t[j]+defence(m,owners,j))).length;
- let transfers=0,reinforcements=0,repeatLosses=0,wonRound=0,missedPass=0,strandedPass=0,combined=0,firstTry=0;
+ let transfers=0,reinforcements=0,repeatLosses=0,wonRound=0,missedPass=0,strandedPass=0,combined=0,firstTry=0,superCharged=0;
  function track(seat,o,result){
   if(policy==='greedy')return;
   const move={seat,target:o.target,sources:o.parts.map(p=>p[0]),kind:o.kind,result};
@@ -95,6 +95,7 @@ export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='g
   }
   assert.equal(o.kind,1);attacks++;
   if(o.parts.length>1)combined++;
+  if(o.amount>10)superCharged++;
   const victim=owners[j],win=o.amount>t[j]+defence(m,owners,j);
   if(!win&&books[seat][j]&&o.amount<=defence(m,owners,j)+books[seat][j])repeatLosses++;
   track(seat,o,win?3:1);
@@ -128,21 +129,30 @@ export function match(m,board,reserve,rounds=15,avoid=false,capital=10,policy='g
   if((v.types&required)===required){winner=seat;wonRound=round;break}
  }
  const used=views.map(v=>reserve-v.reserve);
+ const winnerTroops=winner>=0?views[winner].reserve+Object.values(views[winner].balances).reduce((a,b)=>a+b,0):0;
+ const entry=(capital+reserve)*0.5+17.5;
+ const winnerProfit=winner>=0?+(winnerTroops*0.5-entry).toFixed(6):0;
  assert.equal(t.reduce((a,b)=>a+b,0),initialTotal+spent);
- return {firstCapture,reachable,capitalStats,completedU:views.map(v=>(v.types&7168)===7168),missedPass,strandedPass,combined,firstTry,transfers,reinforcements,repeatLosses,blockedStart,wonRound,actions,passes,attacks,captures,winner,spent,peak,firstU,used,visited:visited.size,stuck:wonBy.filter(x=>x===0).length,
+ return {firstCapture,reachable,capitalStats,completedU:views.map(v=>(v.types&7168)===7168),missedPass,strandedPass,combined,firstTry,superCharged,transfers,reinforcements,repeatLosses,blockedStart,wonRound,actions,passes,attacks,captures,winner,winnerTroops,winnerProfit,spent,peak,firstU,used,visited:visited.size,stuck:wonBy.filter(x=>x===0).length,
   unlocked:views.filter(v=>(v.types&7168)===7168).length};
 }
-function run(count,reserves,avoid,rounds=15,capital=10){
+function run(count,reserves,avoid,rounds=15,capital=10,policy='greedy'){
  const rows=[];
  for(let n=2;n<=8;n++){
   const m=layout(n),seeds=Array.from({length:count},(_,i)=>generate(m,n*100000+i));
   let base;
   for(const r of reserves){
-   const games=seeds.map(b=>match(m,b,r,rounds,avoid,capital));
+   const games=seeds.map(b=>match(m,b,r,rounds,avoid,capital,policy));
    base??=games;
    const sum=k=>games.reduce((a,g)=>a+g[k],0),pct=(v,den=count)=>+(v*100/den).toFixed(2);
    const usage=games.flatMap(g=>g.used).sort((a,b)=>a-b);
-   const row={n,rounds,capital,map:m.name,reserve:r,games:count,wins:games.filter(g=>g.winner>=0).length,
+   const wins=games.filter(g=>g.winner>=0).length;
+   const positiveProfitWins=games.filter(g=>g.winner>=0&&g.winnerProfit>0).length;
+   const row={n,rounds,capital,map:m.name,reserve:r,games:count,wins,
+    positiveProfitWins,
+    avgWinnerTroops:+(wins?sum('winnerTroops')/wins:0).toFixed(3),
+    avgWinnerProfit:+(wins?sum('winnerProfit')/wins:0).toFixed(3),
+    superChargedAttacks:sum('superCharged'),
     seatWins:m.homes.map((_,i)=>games.filter(g=>g.winner===i).length),
     avgCaptures:+(sum('captures')/count).toFixed(3),avgVisited:+(sum('visited')/count).toFixed(3),
     passPct:pct(sum('passes'),sum('actions')),uPct:pct(sum('unlocked'),count*n),zeroCapturePct:pct(sum('stuck'),count*n),

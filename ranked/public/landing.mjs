@@ -49,14 +49,15 @@ function openGamesSection(info){
 }
 
 function liveMatchesSection(info){
- if(!info)return '<section class="landing-panel"><h2>Live v7 Server Status</h2><p class="muted">Connecting to the Ranked v7 Sepolia host…</p></section>';
+ if(!info)return '<section class="landing-panel"><h2>Live Server Status</h2><p class="muted">Connecting to the Ranked Sepolia host…</p></section>';
+ const v8=Boolean(info.v8Ready),version=v8?8:(info.rankedVersion??7);
  const done=info.games.filter(g=>g.stage==='complete');
  const active=info.games.filter(g=>g.stage!=='complete');
  const statusChips=[
-  '<span class="chip">Ranked v'+escapeHtml(info.rankedVersion??7)+'</span>',
-  '<span class="chip '+(info.ready?'chip-ok':'')+'">'+(info.ready?'Sepolia v7 Factory Ready':'Awaiting First v7 Contract Provisioning')+'</span>',
+  '<span class="chip">Ranked v'+escapeHtml(version)+'</span>',
+  '<span class="chip '+(info.ready?'chip-ok':'')+'">'+(info.ready?(v8?'Sepolia v8 &amp; v7 Factories Ready':'Sepolia v7 Factory Ready'):'Awaiting First v'+escapeHtml(version)+' Contract Provisioning')+'</span>',
   '<span class="chip">'+escapeHtml(info.free)+' Match Slots Free</span>',
-  info.v8Ready?'<span class="chip chip-ok">1-Click Checkout &amp; Mixed Multiplayer Active</span>':
+  v8?'<span class="chip chip-ok">1-Click Checkout &amp; Mixed Multiplayer Active</span>':
    info.creditChoice?'<span class="chip chip-ok">Encrypted Play by Link Credits Active</span>':''
  ].filter(Boolean).join('');
 
@@ -65,20 +66,21 @@ function liveMatchesSection(info){
     const m=boardFor(g.config),econ=economyFor(g.config);
     const modeLabel=g.config.funding==='maker'?'Play by Link':playerFunded(g.config)?'Player-funded':'Sponsored';
     const winner=g.winner!==undefined&&g.names[g.winner]?g.names[g.winner]+' won':'Completed';
-    return '<article class="replay-card"><div class="tag">v'+escapeHtml(g.config.version??7)+' · '+escapeHtml(modeLabel)+'</div><h3>'+escapeHtml(m.name)+' <small>#'+escapeHtml(g.id.slice(-5))+'</small></h3><p>'+escapeHtml(winner)+' · '+escapeHtml(g.config.rounds)+' rounds · '+econ.stake.toLocaleString('en-US')+' cZAMAMock</p><a class="open" href="/jury?match='+encodeURIComponent(g.id)+'">Watch Jury Replay ↗</a></article>';
+    return '<article class="replay-card"><div class="tag">v'+escapeHtml(g.config.version??version)+' · '+escapeHtml(modeLabel)+'</div><h3>'+escapeHtml(m.name)+' <small>#'+escapeHtml(g.id.slice(-5))+'</small></h3><p>'+escapeHtml(winner)+' · '+escapeHtml(g.config.rounds)+' rounds · '+econ.stake.toLocaleString('en-US')+' cZAMAMock</p><a class="open" href="/jury?match='+encodeURIComponent(g.id)+'">Watch Jury Replay ↗</a></article>';
    }).join('')+'</div>'
-  :'<p class="muted">This is a clean Ranked v7 deployment starting with an empty lobby. As soon as matches finish on this server, their wallet-free Jury replays appear automatically here and in <a href="/jury">Jury</a>.</p>';
+  :'<p class="muted">This is a clean Ranked v'+escapeHtml(version)+' deployment starting with an empty lobby. As soon as matches finish on this server, their wallet-free Jury replays appear automatically here and in <a href="/jury">Jury</a>.</p>';
 
- return openGamesSection(info)+'<section class="landing-panel"><div class="spread"><div><div class="tag">CLEAN RANKED V7 INSTANCE · ETHEREUM SEPOLIA</div><h2>Live Server &amp; Completed Jury Replays</h2></div><a class="open" href="/jury">Open Jury Directory ↗</a></div>'+
+ return openGamesSection(info)+'<section class="landing-panel"><div class="spread"><div><div class="tag">CLEAN RANKED V'+escapeHtml(version)+' INSTANCE · ETHEREUM SEPOLIA</div><h2>Live Server &amp; Completed Jury Replays</h2></div><a class="open" href="/jury">Open Jury Directory ↗</a></div>'+
   '<div class="chips">'+statusChips+(active.length?'<span class="chip">'+active.length+' Active Match'+(active.length===1?'':'es')+'</span>':'')+'</div>'+
   replayList+'</section>';
 }
 
 function render(info=null){
+ const v8=Boolean(info?.v8Ready),version=v8?8:(info?.rankedVersion??7);
  root.innerHTML=`
  <header>
   <div class="brand"><svg viewBox="0 0 42 46" width="32" fill="none" stroke="#77f1d4" stroke-width="2.7"><path d="M21 2 39 13v20L21 44 3 33V13Z M12 14v18m18-18v18M12 23h18"/></svg>cipheX</div>
-  <span class="badge">RANKED V7</span>
+  <span class="badge">RANKED V${escapeHtml(version)}</span>
   <span class="network">● Sepolia</span>
   <nav class="top-nav">
    <a href="/jury">Jury</a>
@@ -123,7 +125,7 @@ function render(info=null){
    <h2>What stays transparent</h2>
    <ul class="feature-list">
     <li><b>Board &amp; territory ownership:</b> Every player and spectator sees the hex map, capitals, ownership changes, and move routes.</li>
-    <li><b>On-chain rule enforcement:</b> <code>GameFactory</code> and <code>RankArenaV7</code> enforce turn legality, capture rules, combat, and settlement on Sepolia.</li>
+    <li><b>On-chain rule enforcement:</b> <code>${v8?'GameFactoryV8':'GameFactory'}</code>${v8?', <code>MatchCheckoutV8</code>,':''} and <code>RankArenaV7</code> enforce turn legality, capture rules, combat, and settlement on Sepolia.</li>
     <li><b>Post-settlement proof:</b> Winning publications verify Zama public decryption proofs on-chain before releasing payouts.</li>
     <li><b>Auditable Jury replays:</b> After settlement, anyone can switch between Observer and individual player perspectives without a wallet.</li>
    </ul>
@@ -131,8 +133,8 @@ function render(info=null){
  </section>
 
  <section class="landing-panel">
-  <div class="tag">RANKED V7 GAME MODES</div>
-  <h2>How FHEVM &amp; Ranked v7 mechanics work</h2>
+  <div class="tag">RANKED V${escapeHtml(version)} GAME MODES</div>
+  <h2>How FHEVM &amp; Ranked v${escapeHtml(version)} mechanics work</h2>
   <p>Claim systems to assemble 6 <b>XKey</b> fragments and 4 <b>X</b> fragments, decode <b>X</b>, and complete all 3 pieces of the <b>Safe Retreat Code</b> (earned from duplicate XKey captures) to win and protect eligible troops at settlement.</p>
   <div class="modes-grid">
    <div class="mode-box">
@@ -145,7 +147,7 @@ function render(info=null){
    </div>
    <div class="mode-box">
     <h3>Play by Link (Wallet-Free Guest)</h3>
-    <p>A Game Maker prepays SepETH gas and funds the arena in <code>cZAMAMock</code> or <code>ZAMAMock</code>, then shares a single-use browser link requiring no wallet.</p>
+    <p>${v8?'A Game Maker funds gas and stake in one Sepolia checkout transaction (<code>cZAMAMock</code> or <code>ZAMAMock</code>) for solo or mixed wallet + browser guest seats requiring no wallet.':'A Game Maker prepays SepETH gas and funds the arena in <code>cZAMAMock</code> or <code>ZAMAMock</code>, then shares a single-use browser link requiring no wallet.'}</p>
    </div>
   </div>
  </section>

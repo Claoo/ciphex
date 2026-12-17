@@ -134,3 +134,280 @@ test('policy comparison is deterministic and leaves the board unchanged',()=>{
   assert.deepEqual(initial,generate(map,100000*n));
  }
 });
+
+test('stages multi-source >10 super-charge attacks via reinforcement and transfer',()=>{
+ const map={
+  n:2,cells:[[0,0],[1,0],[1,1],[2,0]],initial:[0,2,2,1],homes:[0,3],labels:['A1','A2','B2','A3'],
+  links:[
+   [1,-1,-1,-1,-1,-1],
+   [3,-1,-1,0,-1,-1],
+   [3,-1,-1,0,-1,-1],
+   [1,-1,-1,2,-1,-1],
+  ],
+ };
+ const owners=[0,0,0,1];
+ assert.equal(defence(map,owners,3),2);
+ const memory={[3]:6};
+ const viewReinforce={balances:{0:1,1:6,2:2},reserve:10,types:0,found:{}};
+ const stagedReinforce=tactical(map,owners,0,viewReinforce,memory,10,{defendCapital:false}).order;
+ assert.deepEqual(stagedReinforce,{kind:3,target:2,parts:[[255,8]],amount:8});
+
+ const viewTransfer={balances:{0:10,1:6,2:1},reserve:0,types:0,found:{}};
+ const stagedTransfer=tactical(map,owners,0,viewTransfer,memory,10,{defendCapital:false}).order;
+ assert.deepEqual(stagedTransfer,{kind:2,target:2,parts:[[0,9]],amount:9});
+
+ const readyView={balances:{0:1,1:6,2:10},reserve:0,types:0,found:{}};
+ const strike=tactical(map,owners,0,readyView,memory,10,{defendCapital:false}).order;
+ assert.equal(strike.kind,1);
+ assert.equal(strike.target,3);
+ assert.equal(strike.amount,14);
+ assert(strike.amount>10);
+ assert.deepEqual(strike.parts,[[1,5],[2,9]]);
+});
+
+test('2-3 turn capital defense: outer post reinforcement, spoiling counter-attacks, and reserve floor',()=>{
+ // Depth-3 outer post reinforcement requires remaining > 2.
+ const postMap={
+  n:2,cells:[[0,0],[1,0],[2,0],[3,0],[2,1],[4,0]],initial:[0,2,2,2,2,1],homes:[0,5],
+  labels:['A1','A2','A3','A4','B3','A5'],
+  links:[
+   [1,-1,-1,-1,-1,-1],
+   [2,-1,-1,0,-1,-1],
+   [1,-1,3,-1,4,-1],
+   [5,-1,-1,2,-1,-1],
+   [5,-1,-1,2,-1,-1],
+   [3,-1,-1,4,-1,-1],
+  ],
+ };
+ const postOwners=[0,0,0,1,1,1];
+ assert.equal(defence(postMap,postOwners,2),2);
+ const postView={balances:{0:1,1:1,2:1},reserve:15,types:0,found:{}};
+ const depth3=tactical(postMap,postOwners,0,postView,{},3);
+ assert.equal(depth3.defensive,true);
+ assert.deepEqual(depth3.order,{kind:3,target:2,parts:[[255,9]],amount:9});
+ assert.match(depth3.reason,/protect the approach/);
+ const tooLateForDepth3=tactical(postMap,postOwners,0,postView,{},2);
+ assert.equal(tooLateForDepth3.defensive,undefined);
+
+ // Depth-2 spoiling counter-attack when no direct threat exists and remaining >= 2.
+ const d2Map={
+  n:2,cells:[[0,0],[1,0],[2,0],[1,1],[0,1],[3,0]],initial:[0,2,2,2,2,1],homes:[0,5],
+  labels:['A1','A2','A3','B2','B1','A4'],
+  links:[
+   [1,-1,-1,-1,-1,-1],
+   [2,-1,-1,0,-1,-1],
+   [1,-1,3,-1,5,-1],
+   [2,-1,-1,4,-1,-1],
+   [3,-1,-1,-1,-1,-1],
+   [2,-1,-1,-1,-1,-1],
+  ],
+ };
+ const d2Owners=[0,0,1,0,0,1];
+ const d2View={balances:{0:1,1:10,3:6,4:1},reserve:0,types:0,found:{}};
+ const d2Strike=tactical(d2Map,d2Owners,0,d2View,{},2);
+ assert.equal(d2Strike.defensive,true);
+ assert.equal(d2Strike.order.kind,1);
+ assert.equal(d2Strike.order.target,2);
+ assert.match(d2Strike.reason,/approaching threat to the capital/);
+
+ // Depth-1 urgent spoiling counter-attack when passive garrison cannot hold (minimum > 10).
+ const d1Map={
+  n:2,cells:[[0,0],[1,0],[0,1],[1,1],[2,0]],initial:[0,2,2,2,1],homes:[0,4],
+  labels:['A1','A2','B1','B2','A3'],
+  links:[
+   [1,-1,-1,2,-1,-1],
+   [0,-1,3,-1,4,-1],
+   [0,-1,-1,-1,4,-1],
+   [1,-1,-1,-1,-1,-1],
+   [1,-1,-1,2,-1,-1],
+  ],
+ };
+ const d1Owners=[0,1,1,0,1];
+ assert.equal(defence(d1Map,d1Owners,0),2);
+ const d1View={balances:{0:6,3:8},reserve:10,types:0,found:{}};
+ const d1Strike=tactical(d1Map,d1Owners,0,d1View,{},2);
+ assert.equal(d1Strike.defensive,true);
+ assert.equal(d1Strike.order.kind,1);
+ assert.equal(d1Strike.order.target,1);
+ assert.match(d1Strike.reason,/direct threat to the capital/);
+
+ // Capital reserve floor keeps 3 troops when nearEnemy > 0 and a field army exists.
+ const floorMap={
+  n:2,cells:[[0,0],[1,0],[0,1],[2,0],[3,0]],initial:[0,2,2,2,1],homes:[0,4],
+  labels:['A1','A2','B1','A3','A4'],
+  links:[
+   [1,2,-1,-1,-1,-1],
+   [3,-1,-1,0,-1,-1],
+   [0,-1,3,-1,4,-1],
+   [4,-1,-1,1,2,-1],
+   [3,-1,-1,2,-1,-1],
+  ],
+ };
+ const floorOwners=[0,0,2,1,1];
+ assert.equal(defence(floorMap,floorOwners,2),0);
+ const floorView={balances:{0:8,1:10},reserve:0,types:0,found:{}};
+ const guardedMove=tactical(floorMap,floorOwners,0,floorView,{[3]:15},2).order;
+ assert.equal(guardedMove.kind,1);
+ assert.equal(guardedMove.target,2);
+ assert.equal(guardedMove.amount,5);
+});
+
+test('negative-profit closing gate defers unprofitable close, falls back before passing, and allows quickWin',()=>{
+ const map={
+  n:2,cells:[[0,0],[1,0],[0,1],[2,0],[3,0],[4,0],[0,2],[1,2],[2,2]],
+  initial:[0,2,2,2,2,1,2,2,2],homes:[0,5],
+  labels:['A1','A2','B1','A3','A4','A5','C1','C2','C3'],
+  links:[
+   [1,-1,-1,2,-1,-1],
+   [0,-1,4,-1,5,-1],
+   [0,-1,-1,3,6,-1],
+   [2,-1,-1,4,-1,-1],
+   [3,-1,1,-1,5,-1],
+   [4,-1,1,-1,-1,-1],
+   [2,-1,-1,7,-1,-1],
+   [6,-1,-1,8,-1,-1],
+   [7,-1,-1,-1,-1,-1],
+  ],
+ };
+ // Neutral tile 1 is tiles[0] with fragment mask 33 (bits 0 and 5).
+ // Missing only bit 0 means capturing tile 1 can close the match.
+ const owners=[0,2,0,0,1,1,0,0,0];
+ const baseView={balances:{0:10,2:10,3:10,6:5},reserve:0,types:1023&~1,found:{}};
+
+ // Unprofitable close (ownTroops=35 <= breakEvenTroops=55) defers closing and attacks enemy 4 instead.
+ const deferred=tactical(map,owners,0,baseView,{},15,{defendCapital:false}).order;
+ assert.equal(deferred.kind,1);
+ assert.equal(deferred.target,4);
+
+ // Without any other viable target or build (remaining > 6), fallbackClose closes rather than passing.
+ const onlyCloseOwners=[0,2,0,0,0,1,0,0,0];
+ const fallbackView={balances:{0:10,2:10,3:10,4:10,6:10},reserve:0,types:1023&~1,found:{}};
+ const fallback=tactical(map,onlyCloseOwners,0,fallbackView,{[5]:15},8,{defendCapital:false});
+ assert.equal(fallback.order.kind,1);
+ assert.equal(fallback.order.target,1);
+ assert.match(fallback.reason,/to close the match/);
+
+ // Profitable close (ownTroops=60 > breakEvenTroops=55) closes immediately.
+ const profitableView={balances:{0:10,2:10,3:10,6:10,7:10,8:10},reserve:0,types:1023&~1,found:{}};
+ const closed=tactical(map,owners,0,profitableView,{},15,{defendCapital:false}).order;
+ assert.equal(closed.kind,1);
+ assert.equal(closed.target,1);
+
+ // Final 3 turns bypass the gate even below break-even.
+ const urgentClose=tactical(map,owners,0,baseView,{},3,{defendCapital:false}).order;
+ assert.equal(urgentClose.kind,1);
+ assert.equal(urgentClose.target,1);
+
+ // QuickWin bypasses passive capital defense when profitable.
+ const threatenedOwners=[0,2,0,1,1,1,0,0,0];
+ const quickWinView={balances:{0:10,2:10,3:10,6:10,7:10,8:10},reserve:10,types:1023&~1,found:{}};
+ const quickWin=tactical(map,threatenedOwners,0,quickWinView,{},10);
+ assert.equal(quickWin.defensive,undefined);
+ assert.equal(quickWin.order.kind,1);
+ assert.equal(quickWin.order.target,1);
+});
+
+test('observe() tracks independent reinforcement spend (memory.r) and neutral donations',()=>{
+ const indMap={...m,independent:true};
+ const memory={},other={},nonIndMemory={};
+ const home=m.homes[0],neutralTarget=m.links[home].find(i=>i>=0&&m.initial[i]===m.n);
+
+ // Own successful reinforcement (kind=3, result&1, seat===move.seat, safe integer ownAmount) updates memory.r.
+ observe(memory,indMap,m.initial,0,{kind:3,target:home,sources:[255],seat:0,result:1},7);
+ assert.equal(memory.r,7);
+ observe(memory,indMap,m.initial,0,{kind:3,target:home,sources:[255],seat:0,result:1},18);
+ assert.equal(memory.r,25);
+
+ // Ignored for non-independent maps, invalid results, opponent moves, transfers, or missing ownAmount.
+ observe(nonIndMemory,m,m.initial,0,{kind:3,target:home,sources:[255],seat:0,result:1},7);
+ assert.equal(nonIndMemory.r,undefined);
+ observe(memory,indMap,m.initial,0,{kind:3,target:home,sources:[255],seat:0,result:0},5);
+ observe(memory,indMap,m.initial,0,{kind:3,target:home,sources:[255],seat:1,result:1},5);
+ observe(memory,indMap,m.initial,0,{kind:2,target:home,sources:[neutralTarget],seat:0,result:1},5);
+ observe(memory,indMap,m.initial,0,{kind:3,target:home,sources:[255],seat:0,result:1});
+ assert.equal(memory.r,25);
+
+ // Independent neutral failed attack increments donation count; capture or withdrawal invalidates it (-1).
+ observe(memory,indMap,m.initial,0,{kind:1,target:neutralTarget,sources:[home],seat:1,result:1});
+ assert.equal(memory['d'+neutralTarget],1);
+ observe(memory,indMap,m.initial,0,{kind:1,target:neutralTarget,sources:[home],seat:1,result:3});
+ assert.equal(memory['d'+neutralTarget],-1);
+ observe(other,indMap,m.initial,0,{kind:4,seat:0,result:0});
+ assert.equal(other['d'+home],-1);
+
+ // memory.r raises estReserve / breakEvenTroops in tactical(), deferring a close at 58 troops.
+ const closeMap={
+  n:2,cells:[[0,0],[1,0],[0,1],[2,0],[3,0],[4,0],[0,2],[1,2],[2,2]],
+  initial:[0,2,2,2,2,1,2,2,2],homes:[0,5],
+  labels:['A1','A2','B1','A3','A4','A5','C1','C2','C3'],
+  links:[
+   [1,-1,-1,2,-1,-1],
+   [0,-1,-1,-1,-1,-1],
+   [0,-1,-1,3,6,-1],
+   [2,-1,-1,4,-1,-1],
+   [3,-1,-1,-1,5,-1],
+   [4,-1,-1,-1,-1,-1],
+   [2,-1,-1,7,-1,-1],
+   [6,-1,-1,8,-1,-1],
+   [7,-1,-1,-1,-1,-1],
+  ],
+  independent:true,
+ };
+ const owners=[0,2,0,0,1,1,0,0,0];
+ const view={balances:{0:10,2:10,3:10,6:10,7:10,8:8},reserve:0,types:(1023&~1)|(7<<10),found:{}};
+ // Without memory.r: estReserve=10, breakEvenTroops=55 < 58 -> closes immediately.
+ assert.equal(tactical(closeMap,owners,0,view,{},10,{defendCapital:false}).order.target,1);
+ // With memory.r=25: estReserve=25, breakEvenTroops=70 > 58 -> defers close and hits non-closing enemy 4.
+ assert.equal(tactical(closeMap,owners,0,view,{r:25},10,{defendCapital:false}).order.target,4);
+ // Optional economy option scales breakEvenTroops accurately (e.g. 30-round territory=15 -> breakEvenTroops=65 > 58).
+ assert.equal(tactical(closeMap,owners,0,view,{},10,{defendCapital:false,economy:{rate:0.5,territory:15,prize:15,fee:2.5}}).order.target,4);
+ // Entry-only economy or null/undefined economy falls back cleanly.
+ assert.equal(tactical(closeMap,owners,0,view,{},10,{defendCapital:false,economy:{rate:0.5,entry:32.5}}).order.target,4);
+ assert.equal(tactical(closeMap,owners,0,view,{},10,{defendCapital:false,economy:null}).order.target,1);
+});
+
+test('multi-hop interior mobilization moves stranded troops monotonically toward the frontier',()=>{
+ const chain={
+  n:2,cells:[[0,0],[1,0],[2,0],[3,0],[0,1]],initial:[0,2,2,1,2],homes:[0,3],
+  labels:['A1','A2','A3','A4','B1'],
+  links:[
+   [1,-1,-1,4,-1,-1],
+   [2,-1,-1,0,-1,-1],
+   [3,-1,-1,1,-1,-1],
+   [2,-1,-1,-1,-1,-1],
+   [0,-1,-1,-1,-1,-1],
+  ],
+ };
+ const owners=[0,0,0,1,0];
+ const memory={[3]:15};
+
+ // Both 0 (dist 2) and 4 (dist 3) are interior; 4 -> 0 and 0 -> 1 move strictly toward frontier cell 2 (dist 0).
+ const hop1=tactical(chain,owners,0,{balances:{0:10,1:1,2:1,4:1},reserve:0,types:0,found:{}},memory,5,{defendCapital:false});
+ assert.deepEqual(hop1.order,{kind:2,target:1,parts:[[0,9]],amount:9});
+ assert.match(hop1.reason,/Mobilizes interior troops/);
+
+ const hop2=tactical(chain,owners,0,{balances:{0:1,1:10,2:1,4:1},reserve:0,types:0,found:{}},memory,5,{defendCapital:false});
+ assert.deepEqual(hop2.order,{kind:2,target:2,parts:[[1,9]],amount:9});
+
+ // Monotonicity: frontier cell 2 (dist 0) never transfers backward into interior cell 1 (dist 1),
+ // and equal-distance interior siblings (both dist 1) never transfer laterally.
+ const frontierWait=tactical(chain,owners,0,{balances:{0:1,1:1,2:10,4:1},reserve:0,types:0,found:{}},memory,5,{defendCapital:false});
+ assert.equal(frontierWait.order.kind,0);
+
+ const lateralMap={
+  n:2,cells:[[0,0],[1,0],[2,0],[0,1],[3,0]],initial:[0,2,2,2,1],homes:[0,4],
+  labels:['A1','A2','A3','B1','A4'],
+  links:[
+   [2,-1,-1,-1,-1,-1],
+   [2,-1,-1,3,-1,-1],
+   [4,-1,-1,0,1,-1],
+   [1,-1,-1,-1,-1,-1],
+   [2,-1,-1,-1,-1,-1],
+  ],
+ };
+ // Cells 0 and 1 are both frontDist=1 (adjacent to frontier 2); 0 must not transfer laterally to 1.
+ // Instead, cell 0 transfers monotonically into frontier 2 (frontDist=0), and 1 never takes from 0.
+ const lateralOwners=[0,0,0,0,1];
+ const noLateral=tactical(lateralMap,lateralOwners,0,{balances:{0:10,1:1,2:10,3:1},reserve:0,types:0,found:{}},{[4]:15},5,{defendCapital:false});
+ assert.equal(noLateral.order.kind,0);
+});
