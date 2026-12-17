@@ -9,7 +9,9 @@ document.title=jury?'cipheX · Jury':'cipheX · Player';
 navigator.serviceWorker?.register('/sw.js').catch(()=>{});
 const $=i=>document.getElementById(i),root=$('root'),chain=11155111;
 const id=new URLSearchParams(location.search).get('match');
-let guestLink=jury?null:new URLSearchParams(location.hash.slice(1)).get('guest');
+const hashParams=new URLSearchParams(location.hash.slice(1));
+let guestLink=jury?null:hashParams.get('guest');
+let guestSeatParam=jury?null:hashParams.get('seat');
 let m,names,batches,plan;
 const cache=key=>'ranked.'+id+'.'+key;
 const actions=['Pass','Attack','Transfer','Reinforce','Withdrawal'];
@@ -70,13 +72,17 @@ function stage(){
  if(k==='award')return g.pause||'Sepolia · settling seat '+(Number(v)+1)+' / '+m.n;
  return (!online?'Connection lost':busy||g.pause||stages[k]||({deploy:'Deploying contract · '+v,seed:'FHE generation · batch '+(1+plan.findIndex(x=>x.offset===Number(v)))+' / '+batches,act:'Sepolia · confirming the order',publish:'Sepolia · confirming result publication',grant:'Authorizing replay'}[k])||'Publishing '+k)
 }
+const guestSeatsList=()=>g?.guestSeats??(g?.config?.guest?[0]:[]);
+const mySeatIsGuest=()=>mine()&&guestSeatsList().includes(g.seat);
+const hasWalletSeats=()=>Boolean(g&&g.config.humans>guestSeatsList().length);
+const hasGuestSeats=()=>guestSeatsList().length>0;
 function nav(){
- return '<header>'+btn('←','home')+'<div class="brand"><svg viewBox="0 0 42 46" width="32" fill="none" stroke="#77f1d4" stroke-width="2.7"><path d="M21 2 39 13v20L21 44 3 33V13Z M12 14v18m18-18v18M12 23h18"/><circle fill="#77f1d4" cx="21" cy="23" r="3"/></svg> cipheX</div><small class="badge">'+(jury?'JURY · SPECTATOR':g.config.guest?'RANKED · BROWSER GUEST':'RANKED · PLAYER')+'</small><span class="network">'+(online?'● Sepolia':'○ Offline')+'</span>'+(mine()&&!g.config.guest?btn(names[g.seat]+' · Sign out','logout'):jury?'<a href="/player" target="_blank">Player ↗</a>':'')+'</header>'
+ return '<header>'+btn('←','home')+'<div class="brand"><svg viewBox="0 0 42 46" width="32" fill="none" stroke="#77f1d4" stroke-width="2.7"><path d="M21 2 39 13v20L21 44 3 33V13Z M12 14v18m18-18v18M12 23h18"/><circle fill="#77f1d4" cx="21" cy="23" r="3"/></svg> cipheX</div><small class="badge">'+(jury?'JURY · SPECTATOR':mySeatIsGuest()?'RANKED · BROWSER GUEST':'RANKED · PLAYER')+'</small><span class="network">'+(online?'● Sepolia':'○ Offline')+'</span>'+(mine()&&!mySeatIsGuest()?btn(names[g.seat]+' · Sign out','logout'):jury?'<a href="/player" target="_blank">Player ↗</a>':'')+'</header>'
 }
 const guestKey=()=>localStorage.getItem(cache('guest-key'));
-const login=()=>g.config.guest?
- (guestLink||guestKey()||g.openGuest?btn(busy||'Play as guest','joinGuest','cta',!!busy||!online||!g.frames.length):''):
- btn(busy||'Authorize game session in MetaMask','login','cta',!!busy||!online||!g.match||g.accounts.length!==m.n);
+const guestLoginBtn=()=>hasGuestSeats()&&(guestLink||guestKey()||g.openGuest)?btn(busy||'Play as guest','joinGuest','cta',!!busy||!online||!g.frames.length):'';
+const walletLoginBtn=()=>hasWalletSeats()&&!guestLink?btn(busy||'Authorize game session in MetaMask','login',hasGuestSeats()&&g.openGuest?'':'cta',!!busy||!online||!g.match||g.accounts.length!==m.n):'';
+const login=()=>guestLoginBtn()+walletLoginBtn();
 function home(){
  return nav()+'<section class="welcome"><div><div class="tag">GAME WALLET · ZAMA</div><h1>'+(mine()?'Hello, '+names[g.seat]+'!':'Join the match')+'</h1><p>'+(mine()?short(g.users[g.seat])+' · '+scan(g.accounts[g.seat],'Game Account'):'Use the Chrome profile with the wallet registered for this match.')+'</p></div>'+(mine()?'<div class="metrics">'+stat(g.economy.stake,'cZAMAMock fund')+stat(g.economy.entry,g.funding?'Player entry':'Sponsored seat')+stat(g.funding?'Player':'Sponsor','Deposit gas payer')+'</div>':login())+'</section>'+
  '<div class="spread"><h2>My matches</h2><a href="/jury" target="_blank">Open spectator view ↗</a></div>'+
@@ -254,13 +260,13 @@ function panel(f,showRecap){
   :k<6?'Find the remaining XKey fragments.':t<4?'Collect the remaining X fragments.':'You decoded X.';
  const retreatHint=u<3?' Safe Retreat Code '+u+'/3.'+(m.retreatRequired?' A newly found XKey duplicate fills one missing piece.':''):' Safe Retreat Code complete.';
  const privateInfo=v&&as!==m.n?'<div class="private"><div class="tag">View for '+names[g.complete?as:g.seat]+'</div><div class="metrics">'+stat(Object.keys(v.balances).length,'Systems')+stat(Object.values(v.balances).reduce((a,b)=>a+b,0),'Troops')+stat(v.reserve,'Reserve')+'</div>'+
- (g.config.guest?'':'<small>On withdrawal · '+(v.paid??recoverable).toLocaleString('en-US')+' cZAMAMock · sponsored seat</small>')+
+ (mySeatIsGuest()?'':'<small>On withdrawal · '+(v.paid??recoverable).toLocaleString('en-US')+' cZAMAMock · sponsored seat</small>')+
  '<p>'+(v.paid!=null?'Withdrawal · '+v.paid+' cZAMAMock':puzzleHint+retreatHint)+'</p>'+(v.answer!=null?'<b>X · '+v.answer+'</b>':'')+'</div>':'';
  const timeline=!waiting&&!g.complete?'<div class="steps">'+['Order','Confirmation','Zama KMS','Publication','Private view'].map((l,i)=>'<span class="'+(i===({order:0,npc:0,act:1,kms:2,publish:3,private:4}[g.stage.split(' ')[0]]??0)?'chosen':'')+'">'+(i+1)+' · '+l+'</span>').join('')+'</div>':'';
  return '<aside><div class="tag">'+(g.complete?'Replay · Step '+f.step:ended()?'Final':'P'+(who+1)+' · Next '+names[next])+'</div><h2>'+state+'</h2>'+
- (g.complete?'':!waiting?(pendingMove(f)||'<p>'+names[who]+' · '+stage()+' · <span data-clock="'+g.changed+'"></span></p>')+timeline:playing?help:!mine()&&!jury&&g.config.humans&&!g.config.guest?'<p>Authorize your session to see your troops and play. The authorization is valid for up to seven days in this tab.</p>':'<p>Waiting for '+names[who]+'. There is no turn timer.</p>')+event+info+
- (playing?((availableOrders(f,v).includes(orderKind)?orderBox(f,v,orderKind):'')+'<div class="row">'+btn('Pass','act:0')+'</div>'+(g.config.guest?'':withdrawControl())):'')+
- (!mine()&&!jury&&!g.complete&&g.config.humans&&!g.config.guest?login():'')+privateInfo+
+ (g.complete?'':!waiting?(pendingMove(f)||'<p>'+names[who]+' · '+stage()+' · <span data-clock="'+g.changed+'"></span></p>')+timeline:playing?help:!mine()&&!jury&&hasWalletSeats()?'<p>Authorize your session to see your troops and play. The authorization is valid for up to seven days in this tab.</p>':'<p>Waiting for '+names[who]+'. There is no turn timer.</p>')+event+info+
+ (playing?((availableOrders(f,v).includes(orderKind)?orderBox(f,v,orderKind):'')+'<div class="row">'+btn('Pass','act:0')+'</div>'+(mySeatIsGuest()?'':withdrawControl())):'')+
+ (!mine()&&!jury&&!g.complete&&hasWalletSeats()?walletLoginBtn():'')+privateInfo+
  (jury&&!g.complete?'<p class="muted">Only public data is visible during play. Player views and secrets unlock after settlement.</p>':'')+'</aside>'
 }
 function cancelControls(){
@@ -291,7 +297,7 @@ async function signCancel(){
 }
 function financesBanner(f){
  if(!mine()||g.complete||!f.private)return '';
- if(g.config.guest)return '<p class="muted">Sponsored guest seat · All payouts go to the sponsor.</p>';
+ if(mySeatIsGuest())return '<p class="muted">Browser guest seat · All payouts for this seat go to the Game Treasury.</p>';
  const money=seatFinances(g.economy,f.private,Boolean(f.alive&(1<<g.seat)));
  return '<section class="finance-banner" aria-label="Your match finances">'+
   '<div><b>My finances</b><small>cZAMAMock · '+(g.funding?'player-funded':'sponsored')+'</small>'+
@@ -320,7 +326,7 @@ function resultsScreen(){
   '</div>'+(!g.complete?finishProgress()+pauseHelp():
   '<div class="finish-title"><h2>Final standings</h2><span>cZAMAMock</span></div>'+
   '<ol class="finish-list" role="list" aria-label="Ranked by total game value">'+standings.map(resultRow).join('')+'</ol>'+
-  refund+(g.config.guest?'<p>The sponsor receives all confirmed payouts for this match.</p>':'')+'<details class="finish-notes"><summary>How totals are calculated</summary>'+
+  refund+(hasGuestSeats()&&!hasWalletSeats()?'<p>The sponsor receives all confirmed payouts for this match.</p>':hasGuestSeats()?'<p>Wallet seat payouts go to their registered MetaMask wallets; guest seat payouts go to the Game Treasury.</p>':'')+'<details class="finish-notes"><summary>How totals are calculated</summary>'+
   '<p>Game value adds earlier withdrawals, any prize and any prize refund to the larger of the final position and Safe Retreat Code recovery. The final position values troops and reserve. Game P/L subtracts the initial entry amount.</p>'+
   '<p>Paid out shows confirmed transfers to the registered wallet. The app ranks equal totals together.</p></details>')+'</section>';
 }
@@ -385,11 +391,12 @@ function gameScreen(){
  const setupTotal=4+batches+extra;
  if(!f)return nav()+'<section class="card"><div class="mini">'+mapSvg(true)+'</div><div><div class="tag">'+m.name+' · '+m.cells.length+' systems</div><h2>'+(g.pause?'Setup is on hold':stage())+'</h2><progress max="'+setupTotal+'" value="'+g.receipts.length+'"></progress><p>'+g.receipts.length+' / '+setupTotal+' confirmed transactions · <span data-clock="'+g.since+'"></span></p><p>'+(g.pause?'You can return to this match at any time.':g.stage==='maker backing'?'The maker can complete payment in My matches.':mine()?'Your session is active. Waiting for the map to open.':'The server is preparing the map. You can return at any time.')+'</p>'+pauseHelp()+(!mine()&&!jury&&g.config.humans&&g.accounts.length===m.n?login():'')+'</div></section>'+ledger();
  const moves=g.frames.filter(x=>x.move),last=moves.at(-1)?.move,recap=turnRecap(f);
- const guestWelcome=g.config.guest&&!jury&&!mine()&&(guestLink||guestKey()||g.openGuest)?
+ const openCount=g.openGuestSeats?.length??(g.openGuest?1:0);
+ const guestWelcome=hasGuestSeats()&&!jury&&!mine()&&(guestLink||guestKey()||g.openGuest)?
   '<section class="info"><h2>Join '+m.name+' as a guest</h2><p>Play in this browser without MetaMask. '+
-  (g.openGuest?'This is a public Play by Link game — the first browser to click claims the seat. ':'')+
-  (g.config.funding==='maker'?'The Game Maker paid for this match. The Game Treasury receives any payouts.':
-   'The sponsor covers entry and gas and receives any payouts.')+'</p>'+login()+'</section>':'';
+  (g.openGuest?'This is a public Play by Link game ('+openCount+' open guest '+(openCount===1?'seat':'seats')+') — click below to claim a seat. ':'')+
+  (g.config.funding==='maker'?'The Game Maker paid for this match. Guest seat payouts go to the Game Treasury.':
+   'The sponsor covers entry and gas and receives guest seat payouts.')+'</p>'+guestLoginBtn()+'</section>':'';
  return '<div class="hud">'+btn(jury?'← Jury':'← Home','home')+'<div><b>'+m.name+'</b><small>Round '+roundAt(f.slot,first(),m.n,g.config.rounds)+' / '+g.config.rounds+'</small></div>'+(view()&&as!==m.n?bars():'<span class="badge">'+(g.complete?'REPLAY':'PUBLIC · SEPOLIA')+'</span>')+'<strong class="status">'+(g.stage==='input'?(acting()?'Your turn':names[turn()]+' to move'):stage())+'</strong></div>'+
  guestWelcome+pauseHelp()+financesBanner(f)+
  '<div class="turns" style="--count:'+m.n+'">'+names.map((n,i)=>'<div class="'+(i===turn()&&!ended()?'current':'')+'" style="--c:'+colors[i]+'"><b>P'+(i+1)+' · '+n+'</b><small>'+(!(f.alive&(1<<i))?'Eliminated':ended()?'Final':i===turn()?'To move':rank(i)<rank(turn())?'✓ Moved':i<g.config.humans?'Player':'NPC')+'</small></div>').join('')+'</div>'+
@@ -602,23 +609,24 @@ async function loginGuest(){
  sessionStorage.setItem(cache('guest-pending'),key.privateKey);
  const challenge=Date.now().toString();
  const proof=await key.signMessage(guestProof(id,challenge));
- const grant=await api('guestClaim',{link:guestLink,challenge,proof});
+ const grant=await api('guestClaim',{link:guestLink,challenge,proof,...(guestSeatParam!==null&&guestSeatParam!==''?{seat:Number(guestSeatParam)}:{})});
  localStorage.setItem(cache('guest-key'),key.privateKey);
  sessionStorage.removeItem(cache('guest-pending'));
  guestEpoch=grant.epoch;
  setSession(key,grant.ticket);
- if(guestLink){history.replaceState(null,'',location.pathname+location.search);guestLink=null}
+ if(guestLink||guestSeatParam){history.replaceState(null,'',location.pathname+location.search);guestLink=null;guestSeatParam=null}
  screen='game';lastFrame='';
 }
 async function recoverSession(state){
  if(jury||state.seat>=0&&session)return state;
- if(state.config.guest){
-  if(!state.frames.length||!guestKey()||guestRecoverFailed)return state;
+ const stateGuests=state.guestSeats??(state.config.guest?[0]:[]);
+ if(stateGuests.length&&state.frames.length&&guestKey()&&!guestRecoverFailed){
   reconnecting??=loginGuest().then(()=>api('view')).catch(err=>{
    guestRecoverFailed=true;show(err.message);return state;
   }).finally(()=>{reconnecting=null});
   return reconnecting;
  }
+ if(stateGuests.length===state.config.humans)return state;
  const saved=sessionStorage.getItem(cache('authorization'));
  const privateKey=sessionStorage.getItem(cache('play'));
  if(!privateKey||(!ticket&&!saved))return state;
@@ -662,7 +670,7 @@ const actAbi=new e.Interface(['function act(uint16,(uint8 seat,uint8 kind,uint8 
 async function act(kind){
  const seat=g.seat,sessionKey=session,account=g.accounts[seat],match=g.match;
  const f=pickFrame(),step=f.step;
- const mm=g.config.guest?null:provider();
+ const mm=mySeatIsGuest()?null:provider();
  if(!sessionKey||(mm&&(Number(await mm.request({method:'eth_chainId'}))!==chain||e.getAddress((await mm.request({method:'eth_accounts'}))[0])!==g.users[seat])))throw Error('Reconnect your game session on Sepolia.');
  const o=validate(m,f.owners,seat,f.private,{kind,target:sel,parts:Object.entries(parts).filter(([,v])=>v).map(([k,v])=>[Number(k),v])});
  draftOrder={step,kind,target:o.target,sources:o.parts.map(([i])=>i),parts:o.parts,amount:o.amount,started:Date.now()};
@@ -675,7 +683,7 @@ async function act(kind){
  }
  const data=actAbi.encodeFunctionData('act',[step,[seat,kind,o.target,e.hexlify(Uint8Array.from(o.parts.map(([i])=>i)))],handles,proof]);
  const saved=sessionStorage.getItem(cache('authorization'));
- let epoch=g.config.guest?guestEpoch:saved?JSON.parse(saved).proof.epoch:0;
+ let epoch=mySeatIsGuest()?guestEpoch:saved?JSON.parse(saved).proof.epoch:0;
  let exit,signature;
  if(kind===4){
   const address=g.users[seat];exit=await typed(mm,seat,address,address);

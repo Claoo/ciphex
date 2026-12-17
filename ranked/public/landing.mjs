@@ -30,7 +30,11 @@ function openGamesSection(info){
  const publicRooms=(info.rooms??[]).filter(r=>r.openPublicSeats>0);
  const guestCards=openGuests.map(g=>{
   const m=boardFor(g.config),econ=economyFor(g.config);
-  return '<article class="replay-card"><div class="tag">OPEN PLAY BY LINK · NO WALLET</div><h3>'+escapeHtml(m.name)+' <small>#'+escapeHtml(g.id.slice(-5))+'</small></h3><p>1 browser guest vs '+escapeHtml(g.config.npcs)+' NPCs · '+escapeHtml(g.config.rounds)+' rounds · '+econ.stake.toLocaleString('en-US')+' cZAMAMock</p><a class="btn-link cta" style="padding:9px 14px;min-height:38px;font-size:14px" href="/player?match='+encodeURIComponent(g.id)+'">Play now as Guest →</a></article>';
+  const gCount=typeof g.config.guests==='number'?g.config.guests:(g.config.guest?1:0);
+  const wCount=g.config.humans-gCount;
+  const openCount=g.openGuestSeats?.length??1;
+  const mix=[wCount>0?wCount+' wallet':'',gCount+' guest'+(gCount===1?'':'s'),g.config.npcs>0?g.config.npcs+' NPC'+(g.config.npcs===1?'':'s'):''].filter(Boolean).join(' · ');
+  return '<article class="replay-card"><div class="tag">OPEN PLAY BY LINK · '+escapeHtml(openCount)+' SEAT'+(openCount===1?'':'S')+' FREE · NO WALLET</div><h3>'+escapeHtml(m.name)+' <small>#'+escapeHtml(g.id.slice(-5))+'</small></h3><p>'+escapeHtml(mix)+' · '+escapeHtml(g.config.rounds)+' rounds · '+econ.stake.toLocaleString('en-US')+' cZAMAMock</p><a class="btn-link cta" style="padding:9px 14px;min-height:38px;font-size:14px" href="/player?match='+encodeURIComponent(g.id)+'">Play now as Guest →</a></article>';
  });
  const roomCards=publicRooms.map(r=>{
   const m=boardFor(r.config),econ=economyFor(r.config);
@@ -52,7 +56,8 @@ function liveMatchesSection(info){
   '<span class="chip">Ranked v'+escapeHtml(info.rankedVersion??7)+'</span>',
   '<span class="chip '+(info.ready?'chip-ok':'')+'">'+(info.ready?'Sepolia v7 Factory Ready':'Awaiting First v7 Contract Provisioning')+'</span>',
   '<span class="chip">'+escapeHtml(info.free)+' Match Slots Free</span>',
-  info.creditChoice?'<span class="chip chip-ok">Encrypted Play by Link Credits Active</span>':''
+  info.v8Ready?'<span class="chip chip-ok">1-Click Checkout &amp; Mixed Multiplayer Active</span>':
+   info.creditChoice?'<span class="chip chip-ok">Encrypted Play by Link Credits Active</span>':''
  ].filter(Boolean).join('');
 
  const replayList=done.length

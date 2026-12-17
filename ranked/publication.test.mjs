@@ -28,3 +28,17 @@ test('publication stops if the chain advanced beyond the local journal',async()=
  const states={12:{step:4n,pending:handle},13:{step:5n,pending:ZeroHash}};
  await assert.rejects(publicationHandle(...fixture(13,states),receipt,4),/outside the local journal/);
 });
+
+test('publication follows a reorged act receipt block via getTransactionReceipt',async()=>{
+ const states={12:{step:4n,pending:ZeroHash},13:{step:4n,pending:handle},14:{step:4n,pending:handle}};
+ const [provider,game]=fixture(14,states);
+ provider.getTransactionReceipt=async()=>({status:1,blockNumber:13});
+ assert.equal(await publicationHandle(provider,game,{block:12,hash:'0x'+'a'.repeat(64)},4),handle);
+});
+
+test('publication recovers when actBlock is pruned (>64 blocks behind head) on non-archive RPCs',async()=>{
+ const states={200:{step:4n,pending:handle}};
+ const [provider,game]=fixture(200,states);
+ provider.getTransactionReceipt=async()=>({status:1,blockNumber:13});
+ assert.equal(await publicationHandle(provider,game,{block:12,hash:'0x'+'a'.repeat(64)},4),handle);
+});

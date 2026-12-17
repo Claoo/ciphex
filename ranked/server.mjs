@@ -6,12 +6,11 @@ import {ethers as e} from 'ethers';
 import {payer,mock,wrap,verifyPayment,bankPath} from '../arena/treasury.mjs';
 import {readRecord,writeRecord,newProvider,keeperWallet} from '../arena/chain.mjs';
 import {checkFundingTurn} from '../arena/funding.mjs';
-import {outstanding,projection} from '../arena/capacity.mjs';
+import {maxPublishReverts,outstanding,projection,serialQueue,unresolvedRevert} from '../arena/capacity.mjs';
 import {makeClient} from '../dist/client.js';
 import {decide,label} from './public/rules.mjs';
 import {linkedFactory} from '../arena/deployment.mjs';
-import {serialQueue} from '../arena/capacity.mjs';
-import {arenaModel,creationCall,unifiedReuse,deploymentSteps,reusedLibraries,retreatReuse,fundedReuse,provision,deploymentArgs} from './provision.mjs';
+import {arenaModel,creationCall,creationCallV8,unifiedReuse,deploymentSteps,reusedLibraries,retreatReuse,fundedReuse,provision,deploymentArgs} from './provision.mjs';
 import {finishStatus} from './finish.mjs';
 import {isOpening,economyFor,fundingFor,playerFunded,boardFor,roundAt,seedPlan} from './public/openings.mjs';
 import {observe,tactical} from './tactics.mjs';
@@ -20,11 +19,11 @@ import {confirmedKmsRetry} from './kms-retry.mjs';
 import {verifyActRetry} from './act-recovery.mjs';
 import {englishReason} from './archived-reason.mjs';
 import {sessionData,orderHash,cancellation,guestProof} from './public/auth.mjs';
-import {newGuestLink,bindGuest} from './guest.mjs';
+import {bindGuest,readGuestSlot,newGuestSeatLink,bindGuestSeat} from './guest.mjs';
 import {matchBudget} from './admission.mjs';
-import {confirmedPayment,confirmedArenaPayment,gasPaymentTag} from './link-funding.mjs';
+import {confirmedPayment,confirmedArenaPayment,confirmedCheckoutPayment,gasPaymentTag} from './link-funding.mjs';
 
-import {check,random,update,present,createRoom,lookup,startMessage} from './rooms.mjs';
+import {check,random,update,present,createRoom,lookup,startMessage,guestSeatsOf} from './rooms.mjs';
 const organizers=new Set((process.env.CIPHEX_ORGANIZERS??'').split(',').map(s=>s.trim()).filter(Boolean).map(e.getAddress));
 const credits=mock&&wrap?{backing:mock,wrapper:wrap,
  faucet:mock==='0x9216F67a276B4bf1D883C4Ec24095C2bc53C2ef4'&&wrap==='0xf2D628d2598aF4eAF94CB76a437Ff86CA78FfbFB'}:null;
@@ -39,7 +38,9 @@ function registration(room){
  const prepaidGas=room.config.funding==='maker';
  assert(!prepaidGas||room.checkout?.confirmed);
  return {id:room.id,maker:room.maker,users:room.seats.map(s=>s.address),config:room.config,gasWei:room.gasWei,
-  prepaidGas,rankedStake:prepaidGas?0:fundingFor(room.config).sponsored};
+  prepaidGas,rankedStake:prepaidGas?0:fundingFor(room.config).sponsored,
+  ...(room.checkout?.v8&&{v8Checkout:true,checkoutV8:room.checkout.to,checkoutOrderKey:room.checkout.orderKey,
+   checkoutHash:room.checkout.confirmed?.hash??room.checkout.hash})};
 }
 export const entries=rooms.filter(r=>r.state==='started').map(registration);
 const retired=new Set(await readRecord('/matches/retired.json',[]));
@@ -72,12 +73,53 @@ if(configuredReceiver){
 }
 
 const artifacts={};
-for(const name of ['RankBoard','RankSecrets','RankCombat','Settlement','RankAwards','RankEntry','RankArena','RankArenaOpen','RankArenaV3','RankArenaV4','RankArenaV5','RankArenaV6','RankArenaV7','GameFactory','GameAccount','NpcController']){
+for(const name of ['RankBoard','RankSecrets','RankCombat','Settlement','RankAwards','RankEntry','RankArena','RankArenaOpen','RankArenaV3','RankArenaV4','RankArenaV5','RankArenaV6','RankArenaV7','GameFactory','GameAccount','NpcController','GameFactoryV8','MatchCheckoutV8']){
  const src=name.startsWith('RankArena')?'RankArena':['GameAccount','NpcController'].includes(name)?'GameFactory':name;
  artifacts[name]=JSON.parse(await readFile(new URL('./compiled/'+src+'.sol/'+name+'.json',import.meta.url)));
 }
 const abi=name=>artifacts[name].abi;
 const at=(name,target)=>new e.Contract(target,abi(name),provider);
+
+const v8ManifestPath='/secrets/ranked-v8-deployment.json';
+let v8Contracts=null;
+let checkoutMaster=null;
+async function decryptPublic(handle){
+ try{
+  checkoutMaster??=await makeClient(rpc);
+  const result=await checkoutMaster.sdk.decryption.decryptPublicValues([handle]);
+  return result.clearValues[handle];
+ }catch(err){
+  if(err?.code==='RELAYER_REQUEST_FAILED'||/RELAYER_REQUEST_FAILED|!this\._state\.terminated/i.test(String(err?.message))){
+   checkoutMaster=null;
+  }
+  throw err;
+ }
+}
+async function activateV8(){
+ const saved=await readRecord(v8ManifestPath);
+ const factoryAddr=process.env.CIPHEX_FACTORY_V8||saved?.factoryV8;
+ const checkoutAddr=process.env.CIPHEX_CHECKOUT_V8||saved?.checkoutV8;
+ if(!factoryAddr||!checkoutAddr)return;
+ const fTarget=e.getAddress(factoryAddr),cTarget=e.getAddress(checkoutAddr);
+ const model=(await readRecord(manifests[7]))?.addresses?.RankArenaV7;
+ assert(model,'Missing RankArenaV7 deployment');
+ const f=at('GameFactoryV8',fTarget),c=at('MatchCheckoutV8',cTarget);
+ const [fModel,fKeeper,cKeeper,cBacking,cWrapper]=await Promise.all([
+  f.model(),f.keeper(),c.keeper(),c.backing(),c.wrapper()
+ ]);
+ assert.equal(fModel,model);assert.equal(fKeeper,payer);
+ assert.equal(cKeeper,payer);assert.equal(cBacking,mock);assert.equal(cWrapper,wrap);
+ v8Contracts={factoryV8:fTarget,checkoutV8:cTarget};
+}
+const configuredV8=Boolean(process.env.CIPHEX_FACTORY_V8||process.env.CIPHEX_CHECKOUT_V8||(await readRecord(v8ManifestPath))?.factoryV8);
+let v8Boot=Promise.resolve();
+if(configuredV8){
+ const loadV8=()=>activateV8().catch(()=>{
+  console.warn('Waiting to verify Ranked v8 contracts');
+  setTimeout(loadV8,30000).unref();
+ });
+ v8Boot=loadV8();
+}
 
 async function makeTable(entry,submit){
 const {id,users,config}=entry,folder='/secrets/'+id,file=folder+'/state.json';
@@ -87,9 +129,13 @@ const makerFunds=config.funding==='maker';
 const model=arenaModel(config.version);
 const h=config.humans,n=h+config.npcs;
 const m=boardFor(config),economy=economyFor(config),amount=e.parseEther(String(funding.sponsored));
+const guestSeats=guestSeatsOf(config);
+const isGuestSeat=seat=>guestSeats.includes(seat);
+const hasGuests=guestSeats.length>0;
+const guestMask=typeof config.guestMask==='number'?config.guestMask:(config.guest?1:0);
 assert.equal(users.length,h);
-assert(!config.guest||h===1&&!ownFunds&&users[0]===payer);
-const names=[...users.map(address=>config.guest?'Guest':address.slice(0,5)+'…'+address.slice(-3)),...bots.slice(0,config.npcs)];
+assert(!hasGuests||(!ownFunds&&guestSeats.every(i=>users[i]===payer)));
+const names=[...users.map((address,i)=>isGuestSeat(i)?(guestSeats.length>1?'Guest '+(guestSeats.indexOf(i)+1):'Guest'):address.slice(0,5)+'…'+address.slice(-3)),...bots.slice(0,config.npcs)];
 const now=()=>Date.now(),hash=e.id(id);
 await mkdir(folder,{recursive:true,mode:0o700});
 let s=await readRecord(file);
@@ -152,7 +198,10 @@ async function execute({entry:job,req,provider,ledger,asset,wrapper}){
  assert.equal(req.op,'ranked');
  const {name,tx}=req;
  assert(!tx.value&&tx.to);
- assert([s.match,...Object.values(s.addresses),...s.accounts].includes(tx.to));
+ const allowedTargets=[s.match,...Object.values(s.addresses),...s.accounts,
+  ...(v8Contracts?[v8Contracts.factoryV8,v8Contracts.checkoutV8]:[]),
+  ...(entry.checkoutV8?[entry.checkoutV8]:[])];
+ assert(allowedTargets.includes(tx.to));
  await ledger.send(id+':'+name,tx);
 }
 const recorded=name=>journal.find(r=>r.label===name&&r.status===1);
@@ -258,7 +307,7 @@ async function depositsReady(){
 }
 async function setup(){
  journal=await submit(entry,{op:'sync'});
- assert(!journal.some(r=>r.status!==1));
+ assert(!unresolvedRevert(journal));
  if(recorded('cancel'))return;
  if(ownFunds&&s.stage==='deposits'&&s.match&&s.accounts.length===n){
   game??=gameAt(s.match);
@@ -305,13 +354,27 @@ async function setup(){
   Object.assign(address,addresses);
   await save();
  }else throw Error('Unsupported Ranked version');
- if((await provider.getCode(address.GameFactory))==='0x')throw Error('Waiting for factory code');
- const factory=at('GameFactory',address.GameFactory);
- if(isOpening(config)){
+ const needsV8Factory=Boolean(config.version===7&&(entry.v8Checkout||guestSeats.length>1||(hasGuests&&h>1)||(makerFunds&&!hasGuests)));
+ const useV8Factory=needsV8Factory||Boolean(config.version===7&&s.addresses.GameFactoryV8);
+ let factory,creation;
+ if(useV8Factory){
+  const factoryV8Addr=s.addresses.GameFactoryV8??v8Contracts?.factoryV8;
+  if(!factoryV8Addr)throw Error('Waiting for Ranked v8 factory verification');
+  if((await provider.getCode(factoryV8Addr))==='0x')throw Error('Waiting for v8 factory code');
+  s.addresses.GameFactoryV8=factoryV8Addr;
+  factory=at('GameFactoryV8',factoryV8Addr);
   assert.equal(await factory.model(),address[model]);
   assert.equal(await factory.keeper(),payer);
+  creation=creationCallV8(config,hash,users,guestMask,readers.slice(0,n),readers[n],m);
+ }else{
+  if((await provider.getCode(address.GameFactory))==='0x')throw Error('Waiting for factory code');
+  factory=at('GameFactory',address.GameFactory);
+  if(isOpening(config)){
+   assert.equal(await factory.model(),address[model]);
+   assert.equal(await factory.keeper(),payer);
+  }
+  creation=creationCall(config,hash,users,readers.slice(0,n),readers[n],m);
  }
- const creation=creationCall(config,hash,users,readers.slice(0,n),readers[n],m);
  const create=await invoke('create',factory,creation.method,creation.args);
  const snap={blockTag:create.block};
  s.match=await factory.matches(hash,snap);assert.notEqual(s.match,e.ZeroAddress);
@@ -323,6 +386,14 @@ async function setup(){
  for(let i=0;i<h;i++)assert.equal(await at('GameAccount',s.accounts[i]).owner(snap),users[i]);
  for(let i=h;i<n;i++)assert.equal(await at('NpcController',s.accounts[i]).game(snap),s.match);
  if(ownFunds&&!recorded('confirm deposits')&&!await depositsReady())return;
+ if(makerFunds&&entry.v8Checkout&&!s.makerBacking){
+  const checkoutTarget=entry.checkoutV8??v8Contracts?.checkoutV8;
+  assert(checkoutTarget,'Missing MatchCheckoutV8 address');
+  const orderKey=entry.checkoutOrderKey??hash;
+  const forwardReceipt=await invoke('forward checkout',at('MatchCheckoutV8',checkoutTarget),'forwardToArena',[orderKey,s.match]);
+  s.makerBacking={v8:true,hash:entry.checkoutHash??forwardReceipt.hash,forwardHash:forwardReceipt.hash};
+  await save();
+ }
  if(makerFunds&&!s.makerBacking){stage('maker backing');await save();return}
  if(!makerFunds&&!recorded('shield')){
   stage('shield');await save();journal=await submit(entry,{op:'fund',target:s.match});
@@ -354,9 +425,16 @@ async function decrypt(i,handles){
 
 async function snapshot(receipt,order){
  stage('private');await save();
- const block={blockTag:receipt.block};
+ let blockNum=receipt.block;
+ if(receipt.hash&&typeof provider.getTransactionReceipt==='function'){
+  const live=await provider.getTransactionReceipt(receipt.hash);
+  if(live?.status===1&&Number.isInteger(live.blockNumber))blockNum=live.blockNumber;
+ }
+ const block={blockTag:blockNum};
  const [o,alive,slot,ended,winner,step,[balances,masks]]=await Promise.all(['board','alive','slot','ended','winner','step','cells'].map(fn=>game[fn](block)));
- const owners=o.map(Number);assert.equal(Number(step),s.frames.length);
+ const owners=o.map(Number);
+ if(Number(step)<s.frames.length)throw Error('RPC state is behind confirmed receipt');
+ assert.equal(Number(step),s.frames.length);
  const withdrew=order?.kind===4;
  if(withdrew)assert(!(Number(alive)&(1<<order.seat))&&!owners.includes(order.seat),'Withdrawn seat still active');
  const old=s.frames.at(-1),views=[];
@@ -531,14 +609,20 @@ async function run(){
    pause='Waiting for the gas wallet nonce to sync. Please wait.';setTimeout(run,12000)
   }else if(msg==='Publication step advanced outside the local journal'){
    pause='Order confirmed. The contract is ahead of the transaction log. Publication is paused for review.';
-  }else if(/^publish \d+$/.test(s.stage)&&err.code==='CALL_EXCEPTION'&&s.pending&&!recorded(s.stage)&&publishRetries<3){
+  }else if(/^publish \d+$/.test(s.stage)&&(err.code==='CALL_EXCEPTION'||msg.startsWith('Sepolia receipt reverted:'))&&s.pending&&!recorded(s.stage)&&publishRetries<maxPublishReverts){
    publishRetries++;
-   pause='Sepolia rejected the publication estimate. Retrying with a fresh Zama proof.';
+   pause=msg.startsWith('Sepolia receipt reverted:')
+    ?'Sepolia reverted the publication proof. Retrying with a fresh Zama proof.'
+    :'Sepolia rejected the publication estimate. Retrying with a fresh Zama proof.';
    setTimeout(run,12000);
   }else if(/^act \d+$/.test(s.stage)&&err.code==='CALL_EXCEPTION'&&s.pending&&!recorded(s.stage)&&actRetries<3){
    const wait=5000*2**actRetries++;
    pause='Sepolia rejected the order estimate. Checking the match state and retrying in '+wait/1000+' s.';
    setTimeout(run,wait);
+  }else if(err.code==='RELAYER_REQUEST_FAILED'||/RELAYER_REQUEST_FAILED|!this\._state\.terminated/i.test(String(err.message))){
+   master=null;clients=[];
+   pause='Zama relayer interrupted. Retrying automatically in 12 s.';
+   setTimeout(run,12000);
   }else if(msg==='The sponsor has insufficient test backing.'){pause='Sponsor test credits needed';setTimeout(run,30000)}
   else if(/budget/i.test(msg)){pause='Checking the budget and gas estimate again in 30 s.';setTimeout(run,30000)}
   else if(/[Rr]evert|mismatch|nonce|assert/i.test(msg)||err.code==='ERR_ASSERTION'){
@@ -554,11 +638,13 @@ async function run(){
 
 const tickets=new Map();
 const guestFile=folder+'/guest.json',guestQueue=serialQueue();
-let guest=config.guest?await readRecord(guestFile):null;
+let guest=hasGuests?await readRecord(guestFile):null;
 const makerPaymentFile=folder+'/maker-payment.json';
 let makerPayment=makerFunds?await readRecord(makerPaymentFile):null;
-const guestReady=()=>config.guest&&s.frames.length>0&&recorded('open')&&(makerFunds?s.makerBacking:recorded('shield'))&&
+const guestReady=()=>hasGuests&&s.frames.length>0&&recorded('open')&&(makerFunds?s.makerBacking:recorded('shield'))&&
  !s.frames.at(-1).ended&&!recorded('cancel')&&!agreed();
+const openGuestSeats=()=>guestReady()&&config.visibility==='public'?guestSeats.filter(i=>!readGuestSlot(guest,i)?.session):[];
+const guestSlots=()=>guestSeats.map(seat=>({seat,name:names[seat],claimed:Boolean(readGuestSlot(guest,seat)?.session)}));
 function fundGuest(actor,hash){
  return guestQueue(async()=>{
   check(makerFunds&&actor===entry.maker,'This room is not waiting for your game funding.');
@@ -589,37 +675,57 @@ function fundGuest(actor,hash){
   return {ok:true};
  });
 }
-function issueGuest(actor){
+function issueGuest(actor,requestedSeat){
  return guestQueue(async()=>{
   check(actor===entry.maker&&guestReady(),'The guest link is available to the organizer once the match opens.');
-  const {link,record}=newGuestLink(guest);
+  const targetSeat=requestedSeat===undefined||requestedSeat===null
+   ?(guestSeats.find(i=>!readGuestSlot(guest,i)?.session)??guestSeats[0])
+   :Number(requestedSeat);
+  check(guestSeats.includes(targetSeat),'Select a valid guest seat.');
+  const {link,record}=newGuestSeatLink(guest,targetSeat);
   await writeRecord(guestFile,record);guest=record;
-  return {link};
+  return {link,seat:targetSeat};
  });
 }
-function claimGuest({link,challenge,proof}){
+function claimGuest({seat:requestedSeat,link,challenge,proof}){
  return guestQueue(async()=>{
   check(guestReady(),'This guest match is not open.');
   check(typeof challenge==='string'&&/^\d{13}$/.test(challenge)&&Math.abs(now()-Number(challenge))<60000,'The guest request expired.');
   const session=e.verifyMessage(guestProof(id,challenge),proof);
   check(session!==payer,'Use a browser session key for the guest seat.');
-  const bound=bindGuest(guest,link,session,config.visibility==='public');
-  const epoch=await sessionEpoch(0);
-  for(const [ticket,{auth}] of tickets){
-   if(auth.session===session&&auth.epoch===epoch&&auth.expiry*1000>now()+60000)return {ticket,epoch};
+  let targetSeat=guestSeats.find(i=>readGuestSlot(guest,i)?.session===session);
+  if(targetSeat===undefined){
+   if(requestedSeat!==undefined&&requestedSeat!==null&&requestedSeat!==''){
+    const idx=Number(requestedSeat);
+    check(guestSeats.includes(idx),'Select a valid guest seat.');
+    targetSeat=idx;
+   }else if(link){
+    targetSeat=guestSeats.find(i=>{
+     const slot=readGuestSlot(guest,i);
+     if(!slot||slot.session||!slot.digest)return false;
+     try{bindGuest(slot,link,session,false);return true}catch{return false}
+    })??guestSeats[0];
+   }else{
+    targetSeat=openGuestSeats()[0]??guestSeats[0];
+   }
+  }
+  const bound=bindGuestSeat(guest,targetSeat,link,session,config.visibility==='public');
+  const epoch=await sessionEpoch(targetSeat);
+  for(const [ticket,{seat:sIdx,auth}] of tickets){
+   if(sIdx===targetSeat&&auth.session===session&&auth.epoch===epoch&&auth.expiry*1000>now()+60000)return {ticket,epoch,seat:targetSeat};
   }
   const expiry=Math.floor(now()/1000)+7*86400-300;
   const owner=await keeperWallet();
   assert.equal(owner.address,payer);
-  const a=sessionData(s.accounts[0],s.match,0,session,expiry,epoch);
+  const a=sessionData(s.accounts[targetSeat],s.match,targetSeat,session,expiry,epoch);
   const signature=await owner.signTypedData(a.domain,a.types,a.value);
   if(bound!==guest){await writeRecord(guestFile,bound);guest=bound;}
-  return {ticket:openTicket(0,{session,epoch,expiry,signature}),epoch};
+  return {ticket:openTicket(targetSeat,{session,epoch,expiry,signature}),epoch,seat:targetSeat};
  });
 }
 function openTicket(seat,auth){
  const ticket=e.hexlify(e.randomBytes(32));
- for(const [key,value] of tickets)if(value.auth.expiry*1000<=now()||config.guest&&value.auth.session===auth.session)tickets.delete(key);
+ for(const [key,value] of tickets)if(value.auth.expiry*1000<=now()||(isGuestSeat(seat)&&value.seat===seat&&value.auth.session===auth.session))tickets.delete(key);
  tickets.set(ticket,{seat,auth});return ticket;
 }
 async function sessionEpoch(seat){
@@ -640,7 +746,7 @@ function finishing(){
 }
 function canRetrySetup(seat){
  return seat>=0&&Boolean(pause)&&!busy&&!lock&&!agreed()&&!s.pending&&s.frames.length===0&&
-  /^(create|shield|proof|private|seed \d+)$/.test(s.stage)&&!journal.some(row=>row.status===0);
+  /^(create|forward checkout|shield|proof|private|seed \d+)$/.test(s.stage)&&!journal.some(row=>row.status===0);
 }
 function view(seat){
  if(s.stage==='cancelled')return {id,cancelled:true,refundTo:payer,hash:recorded('cancel').hash,refunds:s.refunds,names};
@@ -662,11 +768,13 @@ function view(seat){
  }:null;
  return {id,users,names,accounts:s.accounts,addresses:s.addresses,config,economy,match:s.match,since:s.since,stage:s.stage,changed:s.changed,pause,history:s.history,frames,complete,
   receipts:journal.map(({label,gasUsed,costWei,hash,observedAt,block})=>({label,gasUsed,costWei,hash,observedAt,block})),seat,
-  cancellation:config.guest?undefined:cancellationStatus(),finish:finishing(),settlement:complete?s.settlement:undefined,
+  cancellation:hasGuests?undefined:cancellationStatus(),finish:finishing(),settlement:complete?s.settlement:undefined,
   funding:ownFunds&&s.deposits?{token:wrap,perPlayer:funding.perPlayer,deadline:s.deposits.deadline,paid:s.deposits.paid,
    confirmed:Boolean(recorded('confirm deposits')),refundsPending:Boolean(recorded('cancel'))}:undefined,
   pendingOrder,publicOrder,
-  openGuest:Boolean(config.guest&&config.visibility==='public'&&guestReady()&&!guest?.session),
+  guestSeats,
+  openGuestSeats:openGuestSeats(),
+  openGuest:openGuestSeats().length>0,
   canRetrySetup:canRetrySetup(seat),
   canAct:!agreed()&&!pause&&s.stage==='input'&&!busy&&!s.pending&&frames.at(-1)?.slot%n===seat};
 }
@@ -676,7 +784,7 @@ async function api(body){
  if(body.op==='sessionEpoch')return {epoch:await sessionEpoch(body.seat)};
  if(body.op==='cancelQuote'||body.op==='cancelVote')return vote(body);
  if(body.op==='login'){
-  check(!config.guest,'Open the private guest link to join this match.');
+  check(!isGuestSeat(body.seat),'Open the guest link to join a guest seat.');
   const {seat,auth,challenge,proof}=body;
   await authSeat(auth,seat);
   assert.equal(e.verifyMessage('Ranked login '+challenge,proof),auth.session);
@@ -698,7 +806,7 @@ async function api(body){
   const kind=Number(p.kind),target=Number(p.dst),sources=Array.from(e.getBytes(p.sources));
   assert.equal(Number(index),step);assert.equal(Number(p.seat),seat);
   assert.equal(data,pack(step,seat,kind,target,sources,handles,proof));assert(kind<=4);
-  if(kind===4){check(!config.guest,'The guest seat cannot withdraw funds.');await authSeat(auth,seat);assert.equal(auth.session,users[seat]);}
+  if(kind===4){check(!isGuestSeat(seat),'The guest seat cannot withdraw funds.');await authSeat(auth,seat);assert.equal(auth.session,users[seat]);}
   else assert(!body.exit);
   const digest=orderHash(e,s.accounts[seat],s.match,seat,data,auth.epoch??0);
   assert.equal(e.verifyMessage(e.getBytes(digest),signature),auth.session);
@@ -713,12 +821,16 @@ async function api(body){
 function summary(actor){
  const f=s.frames.at(-1);
  const finish=finishing();
+ const openSeats=openGuestSeats();
  return {id,names,users,config,match:s.match,stage:s.stage,since:s.since,pause,
    step:finish?.moves??f?.step??0,turn:f&&!finish?f.slot%n:null,round:f?roundAt(f.slot,s.frames[0].slot,n,config.rounds):0,
    ...(finish&&{winner:finish.winner}),
-   ...(config.guest&&config.visibility==='public'&&guestReady()&&!guest?.session&&{openGuest:true}),
-   ...(config.guest&&actor===entry.maker&&{hostedGuest:true,guestReady:Boolean(guestReady()),guestClaimed:Boolean(guest?.session),
-    ...(makerFunds&&s.stage==='maker backing'&&!s.makerBacking&&{makerPayment:{token:mock,wrapper:wrap,receiver:creditReceiver(config.version),amount:String(amount),...makerPayment}})})};
+   ...(openSeats.length>0&&{openGuest:true,openGuestSeats:openSeats}),
+   ...(makerFunds&&!hasGuests&&actor===entry.maker&&{hostedMaker:true}),
+   ...(hasGuests&&actor===entry.maker&&{hostedGuest:true,guestReady:Boolean(guestReady()),
+    guestClaimed:guestSeats.every(i=>Boolean(readGuestSlot(guest,i)?.session)),
+    guestSlots:guestSlots(),
+    ...(makerFunds&&!entry.v8Checkout&&s.stage==='maker backing'&&!s.makerBacking&&{makerPayment:{token:mock,wrapper:wrap,receiver:creditReceiver(config.version),amount:String(amount),...makerPayment}})})};
 }
 async function resume(){
  if(s.stage==='cancelled'){
@@ -772,6 +884,10 @@ async function roomBudget(room,status,estimateCreate=false){
    (name==='RankArenaV7'?30_000_000n:name==='GameFactory'?13_000_000n:20_000_000n),0n):BigInt(missing.length)*5_000_000n;
   const args={config:room.config,...status,fees,balance,sponsored:fundingFor(room.config).sponsored,
    deploymentGas};
+  const guestSeats=guestSeatsOf(room.config);
+  const guestMask=typeof room.config.guestMask==='number'?room.config.guestMask:(room.config.guest?1:0);
+  const needsV8=guestSeats.length>1||(guestSeats.length>0&&room.config.humans>1)||(room.config.funding==='maker'&&guestSeats.length===0);
+  if(needsV8&&!v8Contracts?.factoryV8)return {reason:'Mixed multiplayer is waiting for the v8 Sepolia factory.'};
   if(room.config.funding==='maker'){
    args.share=2_000_000_000_000_000n;args.balance=args.share;
    args.held=0;args.treasury=0;args.sponsored=0;
@@ -781,8 +897,16 @@ async function roomBudget(room,status,estimateCreate=false){
   if(budget.reason||!estimateCreate||!addresses.GameFactory)return budget;
   const {config,id,seats}=room,m=boardFor(config);
   const readers=Array.from({length:m.n+1},(_,nonce)=>e.getCreateAddress({from:e.ZeroAddress,nonce}));
-  const creation=creationCall(config,e.id(id),seats.map(s=>s.address),readers.slice(0,m.n),readers[m.n],m);
-  const createGas=await at('GameFactory',addresses.GameFactory)[creation.method].estimateGas(...creation.args,{from:payer});
+  const useV8=Boolean(v8Contracts?.factoryV8&&(needsV8||config.funding==='maker'));
+  let createGas;
+  if(useV8){
+   const creation=creationCallV8(config,e.id(id),seats.map(s=>s.address),guestMask,readers.slice(0,m.n),readers[m.n],m);
+   createGas=await at('GameFactoryV8',v8Contracts.factoryV8)[creation.method].estimateGas(...creation.args,{from:payer});
+   if(config.funding==='maker'&&v8Contracts?.checkoutV8)createGas+=250_000n;
+  }else{
+   const creation=creationCall(config,e.id(id),seats.map(s=>s.address),readers.slice(0,m.n),readers[m.n],m);
+   createGas=await at('GameFactory',addresses.GameFactory)[creation.method].estimateGas(...creation.args,{from:payer});
+  }
   check(createGas>=100000n,'Sepolia could not estimate the arena creation. Try again shortly.');
   return matchBudget({...args,createGas});
  }catch{
@@ -792,13 +916,32 @@ async function roomBudget(room,status,estimateCreate=false){
 async function admitPaidRooms(queue,status){
  for(const room of rooms){
   if(room.state!=='paying'||!room.checkout.hash)continue;
-  const custody={from:room.maker,to:payer,value:BigInt(room.gasWei),data:gasPaymentTag(room.id)};
   let receipt;
-  try{receipt=room.checkout.confirmed??await confirmedPayment(provider,room.checkout.hash,custody)}
+  try{
+   if(room.checkout.confirmed)receipt=room.checkout.confirmed;
+   else if(room.checkout.v8){
+    receipt=await confirmedCheckoutPayment(provider,room.checkout.hash,{
+     from:room.maker,checkoutV8:room.checkout.to,room:room.id,orderKey:room.checkout.orderKey,
+     gasWei:BigInt(room.gasWei),credits:BigInt(room.checkout.credits),resultOf:decryptPublic
+    });
+   }else{
+    const custody={from:room.maker,to:payer,value:BigInt(room.gasWei),data:gasPaymentTag(room.id)};
+    receipt=await confirmedPayment(provider,room.checkout.hash,custody);
+   }
+  }
   catch(err){
-   if(!/^(The payment reverted|This transaction does not match)/.test(err.message))throw err;
-   const draft=structuredClone(rooms),checkout=draft.find(r=>r.id===room.id).checkout;
+   if(!/^(The payment reverted|This transaction does not match|Encrypted payment declined)/.test(err.message)){
+    console.warn('Admit room deferred:',room.id,err.code??'',String(err.message).slice(0,90));
+    continue;
+   }
+   const draft=structuredClone(rooms),targetRoom=draft.find(r=>r.id===room.id);
+   const checkout=targetRoom.checkout;
    delete checkout.hash;checkout.error=err.message;
+   if(checkout.v8){
+    checkout.attempt=(checkout.attempt??0)+1;
+    checkout.orderKey=e.id(room.id+':'+checkout.attempt);
+    targetRoom.state='waiting';
+   }
    await writeRecord(directory,draft);rooms=draft;return;
   }
   if(!receipt)continue;
@@ -808,6 +951,22 @@ async function admitPaidRooms(queue,status){
    if(!room.checkout.confirmed){await writeRecord(directory,draft);rooms=draft}
    continue;
   }
+  if(r.checkout.v8){
+   try{
+    const order=await at('MatchCheckoutV8',r.checkout.to).orders(r.checkout.orderKey);
+    if(!order||order.payer===e.ZeroAddress||order.settled){
+     delete r.checkout.hash;delete r.checkout.confirmed;
+     r.checkout.error='Checkout order was refunded or settled on-chain. Submit a new checkout.';
+     r.checkout.attempt=(r.checkout.attempt??0)+1;
+     r.checkout.orderKey=e.id(r.id+':'+r.checkout.attempt);
+     r.state='waiting';
+     await writeRecord(directory,draft);rooms=draft;continue;
+    }
+   }catch(err){
+    console.warn('Admit v8 order check deferred:',room.id,err.code??'',String(err.message).slice(0,90));
+    continue;
+   }
+  }
   r.state='started';
   const entry=registration(r),worker=await makeTable(entry,queue);
   await writeRecord(directory,draft);rooms=draft;
@@ -815,7 +974,7 @@ async function admitPaidRooms(queue,status){
   return;
  }
 }
-async function directoryApi(body,queue,status,preview){
+async function directoryApi(body,queue,status,preview,triggerActivate){
  const {op}=body,now=Date.now();
  for(const map of [logins,challenges])for(const [k,v] of map)if(v.expires<=now)map.delete(k);
  if(op==='challenge'){
@@ -858,15 +1017,16 @@ async function directoryApi(body,queue,status,preview){
   const budget=selected?{id:selected.id,sponsor:payer,...await roomBudget(selected,supply)}:undefined;
   const allGames=Array.from(tables.values(),t=>t.summary(actor)).filter(t=>t.stage!=='cancelled').reverse();
   return {actor:actor||null,canHost,preview:Boolean(preview),free,share,held,treasury,ready,credits,creditChoice:Boolean(creditReceiver(7)),rankedVersion:7,
+    v8Ready:Boolean(v8Contracts?.factoryV8&&v8Contracts?.checkoutV8),checkoutV8:v8Contracts?.checkoutV8??null,factoryV8:v8Contracts?.factoryV8??null,
     budget,
     rooms:rooms.map(r=>present(r,actor,body.code)).filter(r=>r&&(!player||r.member||r.invitation>=0||r.openPublicSeats>0)),
     openGuests:allGames.filter(t=>t.openGuest),
-    games:allGames.filter(t=>!player||t.users.includes(actor)||t.hostedGuest)};
+    games:allGames.filter(t=>!player||t.users.includes(actor)||t.hostedGuest||t.hostedMaker)};
  }
  check(actor,'Reconnect your wallet to access the lobby.');
  if(op==='guestLink'||op==='fundGuest'){
   const table=tables.get(body.id);check(table,'Match not found.');
-  return op==='guestLink'?table.issueGuest(actor):table.fundGuest(actor,body.hash);
+  return op==='guestLink'?table.issueGuest(actor,body.seat):table.fundGuest(actor,body.hash);
  }
  if(op==='logout'){logins.delete(body.login);return {}}
  const draft=structuredClone(rooms);
@@ -874,10 +1034,55 @@ async function directoryApi(body,queue,status,preview){
   check(canHost||selfFunded(body.config),'Choose Play by Link or Player-funded to fund your own game.');
   check(draft.filter(r=>r.maker===actor&&['waiting','paying'].includes(r.state)).length<8,'You already have eight open lobbies.');
   const room=createRoom(actor,body.config,payer);draft.unshift(room);
-  if(room.config.funding==='maker'&&creditReceiver(room.config.version))room.config.creditChoice=true;
+  if(room.config.funding==='maker'&&(creditReceiver(room.config.version)||v8Contracts?.checkoutV8))room.config.creditChoice=true;
   await writeRecord(directory,draft);rooms=draft;return {id:room.id};
  }
  const r=draft.find(x=>x.id===body.id);check(r,'Lobby not found.');
+ if(op==='checkoutQuote'){
+  check(v8Contracts?.checkoutV8&&v8Contracts?.factoryV8,'One-click checkout is not enabled on this server yet.');
+  check(r.maker===actor&&r.state==='waiting'&&r.seats.every(s=>s.address)&&r.config.funding==='maker','This room is not ready for one-click checkout.');
+  const budget=await roomBudget(r,await status(),true);
+  check(!budget.reason,budget.reason);
+  const economy=economyFor(r.config);
+  const stakeCredits=Math.round(economy.stake*1e6);
+  const stakeBackingWei=(BigInt(stakeCredits)*10n**12n).toString();
+  const attempt=r.checkout?.attempt??0;
+  const orderKey=attempt?e.id(r.id+':'+attempt):e.id(r.id);
+  r.v8Quote={gasWei:budget.required,credits:String(stakeCredits),orderKey,revision:r.revision,expires:now+300000};
+  await writeRecord(directory,draft);rooms=draft;
+  return {id:r.id,revision:r.revision,checkoutV8:v8Contracts.checkoutV8,backing:mock,wrapper:wrap,
+   gasWei:budget.required,stakeCredits:String(stakeCredits),stakeBackingWei,orderKey,economy,error:r.checkout?.error??null};
+ }
+ if(op==='checkoutSubmit'){
+  check(v8Contracts?.checkoutV8&&v8Contracts?.factoryV8,'One-click checkout is not enabled on this server yet.');
+  check(r.maker===actor&&['waiting','paying'].includes(r.state)&&!r.checkout?.confirmed&&r.config.funding==='maker','This room is not waiting for checkout.');
+  check(typeof body.hash==='string'&&/^0x[0-9a-f]{64}$/i.test(body.hash),'Enter a valid Sepolia transaction hash.');
+  if(r.state==='waiting'){
+   check(r.seats.every(s=>s.address),'Wait for all players to accept their seats.');
+   const economy=economyFor(r.config);
+   const stakeCredits=Math.round(economy.stake*1e6);
+   const q=r.v8Quote;
+   check(q&&q.revision===r.revision&&q.expires>now,'Checkout quote expired or lobby changed. Request a fresh quote.');
+   r.gasWei=q.gasWei;
+   r.state='paying';
+   r.checkout={v8:true,to:v8Contracts.checkoutV8,amount:r.gasWei,credits:String(stakeCredits),
+    orderKey:q.orderKey,attempt:r.checkout?.attempt??0,hash:body.hash};
+   r.revision++;
+  }else{
+   check(r.checkout?.v8,'This room uses legacy checkout.');
+   if(r.checkout.hash&&r.checkout.hash!==body.hash){
+    const confirmed=await confirmedCheckoutPayment(provider,body.hash,{
+     from:actor,checkoutV8:r.checkout.to,room:r.id,orderKey:r.checkout.orderKey,
+     gasWei:BigInt(r.gasWei),credits:BigInt(r.checkout.credits),resultOf:decryptPublic
+    });
+    check(confirmed,'Enter a confirmed replacement checkout transaction for this game.');
+   }
+   r.checkout.hash=body.hash;delete r.checkout.error;
+  }
+  await writeRecord(directory,draft);rooms=draft;
+  if(triggerActivate)void triggerActivate();
+  return {ok:true,id:r.id};
+ }
  if(op==='linkGas'){
   check(r.maker===actor&&r.state==='paying'&&!r.checkout.confirmed,'This room is not waiting for your gas payment.');
   check(typeof body.hash==='string'&&/^0x[0-9a-f]{64}$/i.test(body.hash),'Enter a valid Sepolia transaction hash.');
@@ -920,6 +1125,7 @@ async function directoryApi(body,queue,status,preview){
 }
 const types={mjs:'text/javascript',js:'text/javascript',css:'text/css',html:'text/html',png:'image/png',webmanifest:'application/manifest+json'};
 export async function start(queue,status,commands){
+ if(configuredV8)await Promise.race([v8Boot,new Promise(r=>setTimeout(r,15000).unref())]);
  for(const entry of entries){
   if(entry.retired)continue;
   const t=await makeTable(entry,queue);tables.set(entry.id,t);await t.resume();
@@ -939,7 +1145,7 @@ export async function start(queue,status,commands){
    const t=tables.get(key);
    check(t,'Match not found.');return body.op==='cancelVote'?commands(()=>t.api(body)):t.api(body)
   }
-  return commands(()=>directoryApi(body,queue,status,preview));
+  return commands(()=>directoryApi(body,queue,status,preview,activate));
  }
  createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');

@@ -1,10 +1,19 @@
 import {parseEther} from 'ethers';
 
 export const slots=5;
+export const maxPublishReverts=3;
 export const cap=parseEther(process.env.CIPHEX_MAX_GAS_ETH??'0.005');
 export const fees=rows=>rows.reduce((v,r)=>v+BigInt(r.costWei),0n);
 export const projection=(rows,id)=>rows.filter(r=>r.label.startsWith(id+':'))
   .map(r=>({...r,label:r.label.slice(id.length+1)}));
+export function unresolvedRevert(rows){
+ return rows.some(r=>{
+  if(r.status===1)return false;
+  if(!/^publish \d+$/.test(r.label))return true;
+  if(rows.some(o=>o.label===r.label&&o.status===1))return false;
+  return rows.filter(o=>o.label===r.label&&o.status!==1).length>maxPublishReverts;
+ });
+}
 export function gasBudget(entries,rows){
  return cap+entries.reduce((total,entry)=>total+(entry.prepaidGas?
   (entry.completed||entry.retired?fees(projection(rows,entry.id)):BigInt(entry.gasWei)):0n),0n);
@@ -30,7 +39,9 @@ export function guardFor(entries){
    if(label.endsWith(':create')&&estimate<100000n)throw Error('Waiting for arena deployment');
    const last=receipts.at(-1);
    if(last&&nonce!==last.preflight.nonce+1)throw Error('Pending nonce not synchronized');
-   if(receipts.some(r=>r.label===label))throw Error('Reverted receipt. Review required');
+   const prior=receipts.filter(r=>r.label===label);
+   if(prior.length&&(!/:publish \d+$/.test(label)||prior.some(r=>r.status===1||!('status' in r))||prior.length>maxPublishReverts))
+     throw Error('Reverted receipt. Review required');
    const job=entries.find(e=>label.startsWith(e.id+':'));
    if(!job||job.retired||fees(projection(receipts,job.id))+cost>BigInt(job.gasWei))throw Error('Match gas budget limit');
  };

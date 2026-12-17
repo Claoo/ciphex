@@ -20,7 +20,8 @@ const human=Wallet.createRandom(),owner=human.address;
 const handle='0x'+'1'.repeat(64),proof='0x1234';
 const testActRetry=process.argv.includes('--act-retry');
 const testMissingAct=process.argv.includes('--missing-act');
-assert(!(testActRetry&&testMissingAct));
+const testPublishRevert=process.argv.includes('--publish-revert');
+assert([testActRetry,testMissingAct,testPublishRevert].filter(Boolean).length<=1);
 const acts=testActRetry||testMissingAct?[]:[act];
 const now=Date.now();
 const frame={step:16,slot:17,owners,alive:3,views:[{balances:{},found:{}},{balances:{},found:{}}]};
@@ -33,7 +34,7 @@ const checkpoint={match,stage:testActRetry?act.label:'kms',since:now,changed:now
 
 const abi=new Interface(JSON.parse(await readFile(new URL('./compiled/RankArena.sol/RankArenaV3.json',import.meta.url))).abi);
 const accountAbi=new Interface(['function epoch() view returns(uint256)']);
-let reads=0,proofs=0,published=false,actMined=!testActRetry,actEstimates=0;
+let reads=0,proofs=0,published=false,publishAttempts=0,actMined=!testActRetry,actEstimates=0;
 const provider={
  _getConnection:()=>({url:'http://127.0.0.1:0'}),
  async send(method){
@@ -91,6 +92,11 @@ await start(async(_entry,operation)=>{
  assert.equal(operation.tx.to,match);
  assert.deepEqual([...abi.decodeFunctionData('publish',operation.tx.data)],[16n,3n,proof]);
  assert(!published,'Duplicate publication');
+ if(testPublishRevert&&publishAttempts++===0){
+  const revertedHash='0x'+'e'.repeat(64);
+  journal.push({label:publication.label,block:101,hash:revertedHash,status:0,costWei:'7122709'});
+  throw Error('Sepolia receipt reverted: '+revertedHash);
+ }
  published=true;
  journal.push(publication);
  return [...journal];
@@ -117,10 +123,14 @@ async function login(){
 }
 const originalTicket=await login();
 assert(originalTicket);
-let sawRetry=false,sawActRetry=false,sawKmsRetry=false;
+let sawRetry=false,sawActRetry=false,sawKmsRetry=false,sawPublishRevert=false;
 const priorBroadcasts=testActRetry?[act.label]:[];
-for(let attempt=0;attempt<200;attempt++){
+for(let attempt=0;attempt<250;attempt++){
  const state=await post('view',{ticket:originalTicket});
+ if(testPublishRevert&&state.pause?.includes('Sepolia reverted the publication proof')){
+  assert.equal(state.stage,publication.label);
+  sawPublishRevert=true;
+ }
  if(testMissingAct&&state.pause?.includes('Sepolia state differs from the transaction log')){
   assert.equal(state.stage,'kms');
   assert.equal(state.frames.at(-1).step,16);
@@ -153,12 +163,13 @@ for(let attempt=0;attempt<200;attempt++){
  if(state.stage==='input'){
   assert(sawRetry&&sawKmsRetry);
   if(testActRetry){assert(sawActRetry);assert.equal(actEstimates,2)}
+  if(testPublishRevert){assert(sawPublishRevert);assert.equal(publishAttempts,2)}
   assert.equal(state.frames.at(-1).step,17);
   assert.equal(state.frames.at(-1).slot,18);
   assert.equal(state.frames.at(-1).move.hash,publication.hash);
   assert.equal(state.publicOrder,null);
-  assert.deepEqual(broadcasts,[...priorBroadcasts,publication.label]);
-  assert.equal(proofs,2);
+  assert.deepEqual(broadcasts,[...priorBroadcasts,...(testPublishRevert?[publication.label,publication.label]:[publication.label])]);
+  assert.equal(proofs,testPublishRevert?3:2);
   assert.equal(state.seat,0);assert(state.canAct);
   const renewedTicket=await login();
   assert(renewedTicket);assert.notEqual(renewedTicket,originalTicket);

@@ -5,13 +5,27 @@ import {capitalOrder,economyFor,fundingFor,isOpening,openingReserve,playerFunded
 export const random=()=>randomBytes(24).toString('base64url');
 export const allowedRounds=[5,15,30,50];
 export function check(value,why='Action not allowed'){if(!value)throw new Error(why)}
-export function settings({humans,npcs,rounds,visibility,funding='sponsor',guest=false}){
+export function guestSeatsOf(config){
+ if(!config)return [];
+ if(typeof config.guestMask==='number'){
+  const list=[];
+  for(let i=0;i<config.humans;i++)if(config.guestMask&(1<<i))list.push(i);
+  return list;
+ }
+ return config.guest?[0]:[];
+}
+export function settings({humans,npcs,rounds,visibility,funding='sponsor',guest=false,guests=0}){
  check([humans,npcs].every(v=>Number.isInteger(v)&&v>=0));
  const n=humans+npcs;
  check(n>=2&&n<=8&&allowedRounds.includes(rounds)&&['public','private'].includes(visibility),'Invalid match settings');
- check(['sponsor','players','maker'].includes(funding)&&(funding!=='players'||humans>0)&&(funding!=='maker'||guest===true),'Invalid funding mode');
- check(typeof guest==='boolean'&&(!guest||humans===1&&funding!=='players'),'Guest links require one sponsored or maker-funded human seat.');
- return {humans,npcs,rounds,visibility,funding,...(guest&&{guest})};
+ check(Number.isInteger(guests)&&guests>=0,'Invalid match settings');
+ const guestCount=guests||(guest?1:0);
+ const isGuest=Boolean(guest||guestCount>0);
+ check(['sponsor','players','maker'].includes(funding)&&(funding!=='players'||humans>0&&!isGuest)&&(funding!=='maker'||humans>0),'Invalid funding mode');
+ check(typeof guest==='boolean'&&(!isGuest||guestCount>=1&&guestCount<=humans&&funding!=='players'),'Guest links require one or more sponsored or maker-funded human seats.');
+ let guestMask=0;
+ for(let i=humans-guestCount;i<humans;i++)if(isGuest)guestMask|=(1<<i);
+ return {humans,npcs,rounds,visibility,funding,...(isGuest&&{guest:true}),...(guestCount>1||isGuest&&humans>1?{guests:guestCount,guestMask}:{})};
 }
 export function lookup(c){
  const m=layout(c.humans+c.npcs);
@@ -20,9 +34,13 @@ export function lookup(c){
 export function createRoom(address,input,sponsor){
  const terms=settings(input);
  const config={...terms,version:7,seed:randomBytes(4).readUInt32BE()},id='ranked-'+randomBytes(12).toString('hex');
- check(!config.guest||sponsor,'The Sepolia sponsor is unavailable.');
+ const guestList=guestSeatsOf(config);
+ check(!guestList.length||sponsor,'The Sepolia sponsor is unavailable.');
  check(config.funding!=='maker'||address!==sponsor,'Play by Link requires a separate Game Maker wallet.');
- const seats=Array.from({length:config.humans},(_,i)=>({address:i===0?(config.guest?sponsor:address):null,invite:null,code:random()}));
+ const seats=Array.from({length:config.humans},(_,i)=>{
+  const seatGuest=guestList.includes(i);
+  return {address:seatGuest?sponsor:(i===0?address:null),invite:null,code:random(),...(seatGuest&&{guest:true})};
+ });
  return {id,maker:address,config,seats,revision:0,created:Date.now(),state:'waiting'};
 }
 export function present(room,address,code){
@@ -33,7 +51,8 @@ export function present(room,address,code){
  if(state==='paying'&&host)return {id,config,revision,host,member,invitation:-1,openPublicSeats:0,checkout:room.checkout};
  if(state!=='waiting'||(!member&&config.visibility==='private'&&invitation<0))return null;
  const humanSeats=seats.map((s,i)=>({
-    address:s.address,mine:config.guest?host:!!address&&s.address===address,
+    address:s.address,guest:Boolean(s.guest||config.guest&&!config.guestMask&&i===0),
+    mine:config.guest&&!config.guestMask?host:(!s.guest&&!!address&&s.address===address),
     reserved:!!s.invite,eligible:!member&&!s.address&&(!address||!seats.some(x=>x!==s&&x.invite===address))&&
      ((s.invite?s.invite===address:config.visibility==='public')||invitation===i),
     ...(host&&!s.address?{code:s.code,invite:s.invite}:{})
@@ -48,7 +67,8 @@ export function present(room,address,code){
    s?.eligible?(invitation>=0&&seat!==invitation&&available?eligible:seat):available?eligible:-1};
  });
  const openPublicSeats=config.visibility==='public'?humanSeats.filter(s=>s.eligible&&!s.reserved).length:0;
- return {id,config,revision,created,host,invitation,member,openPublicSeats,ready:seats.every(s=>s.address),seats:humanSeats,positions};
+ return {id,config,revision,created,host,invitation,member,openPublicSeats,ready:seats.every(s=>s.address),seats:humanSeats,positions,
+  ...(host&&room.checkout?.error&&{checkoutError:room.checkout.error})};
 }
 function chooseCapital(room,seat,position){
  const order=capitalOrder(room.config).slice(),other=order.indexOf(position);
@@ -76,8 +96,8 @@ export function update(room,actor,cmd){
   }
   seat.address=actor;seat.invite=null;seat.code=random();break;
  case 'position':{
-  const own=room.config.guest&&host?0:room.seats.findIndex(s=>s.address===actor);
-  check(Number.isInteger(cmd.position)&&present(room,actor)?.positions[cmd.position]?.canMove,'That capital is unavailable.');
+  const own=room.config.guest&&!room.config.guestMask&&host?0:room.seats.findIndex(s=>!s.guest&&s.address===actor);
+  check(own>=0&&Number.isInteger(cmd.position)&&present(room,actor)?.positions[cmd.position]?.canMove,'That capital is unavailable.');
   chooseCapital(room,own,cmd.position);break;
  }
  case 'leave':

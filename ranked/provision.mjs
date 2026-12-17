@@ -11,7 +11,7 @@ const fundedSteps=['RankBoard','RankSecrets','Settlement','RankCombat','RankAwar
 export const unifiedReuse=['RankBoard','RankSecrets','Settlement','RankCombat','RankAwards','RankEntry'];
 const unifiedSteps=[...unifiedReuse,'RankArenaV7','GameFactory'];
 // Both estimation and dispatch must encode exactly the mode in the signed room.
-export function creationCall(config,id,users,readers,observer,board){
+ export function creationCall(config,id,users,readers,observer,board){
  const args=[id,users,readers,observer,Uint8Array.from(board.cells.flat(),v=>v+32),Uint8Array.from(board.homes),config.rounds];
  if(config.version!==7)return {method:'create',args};
  const mode=new Map([['sponsor',1],['players',2],['maker',3]]).get(config.funding);
@@ -19,6 +19,14 @@ export function creationCall(config,id,users,readers,observer,board){
  assert(mode!==2||users.length>0,'Missing player deposits');
  assert(mode!==3||config.guest&&users.length===1,'Maker funding requires one guest');
  return {method:'createV7',args:[...args,mode],mode};
+}
+export function creationCallV8(config,id,users,guestMask,readers,observer,board){
+ const args=[id,users,guestMask,readers,observer,Uint8Array.from(board.cells.flat(),v=>v+32),Uint8Array.from(board.homes),config.rounds];
+ const mode=new Map([['sponsor',1],['players',2],['maker',3]]).get(config.funding);
+ assert(mode&&users.length===config.humans&&readers.length===config.humans+config.npcs,'Invalid v8 seats or funding');
+ assert(mode!==2||(users.length>0&&guestMask===0),'Player-funded requires wallet seats');
+ assert(mode!==3||users.length>0,'Maker funding requires human or guest seats');
+ return {method:'createV8',args:[...args,mode],mode};
 }
 export const deploymentSteps=version=>version===7?unifiedSteps:version===6?fundedSteps:version===5?retreatSteps:version===4?[...reusedLibraries,...prizeSteps]:steps;
 export const arenaModel=version=>version>=3?'RankArenaV'+version:version===2?'RankArenaOpen':'RankArena';

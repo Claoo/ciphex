@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {Contract,Interface,formatEther,getAddress} from 'ethers';
 import {newProvider,ensureSepolia,signerQueue} from './chain.mjs';
-import {gasBudget,guardFor,projection,serialQueue,slots} from './capacity.mjs';
+import {gasBudget,guardFor,projection,serialQueue,slots,unresolvedRevert} from './capacity.mjs';
 
 const address=name=>process.env[name]?getAddress(process.env[name]):null;
 export const payer=address('CIPHEX_SPONSOR');
@@ -51,7 +51,7 @@ export function coordinator(ranked){
   const {ledger,provider,asset,wrapper}=await connection;
   await ledger.reconcile(entry.id+':');
   const rows=()=>projection(ledger.receipts(),entry.id);
-  if(rows().some(r=>!r.status))throw Error('Reverted receipt. Review required');
+  if(unresolvedRevert(rows()))throw Error('Reverted receipt. Review required');
   if(req.op!=='sync')await ranked.execute({entry,req,provider,ledger,asset,wrapper});
   return rows();
  }

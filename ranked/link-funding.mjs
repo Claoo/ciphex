@@ -5,6 +5,9 @@ const wrapper=new Interface(['function wrap(address,uint256)',
  'function confidentialTransferAndCall(address,bytes32,bytes,bytes)',
  'event ConfidentialTransfer(address indexed from,address indexed to,bytes32 indexed amount)']);
 const receiver=new Interface(['event FundingChecked(address indexed arena,address indexed maker,bytes32 indexed room,bytes32 result)']);
+const checkoutIface=new Interface([
+ 'event CheckoutSubmitted(bytes32 indexed roomId,address indexed payer,uint256 gasWei,uint64 credits,bool isBacking,bytes32 acceptedHandle)',
+]);
 const mismatch='This transaction does not match the payment for this room.';
 export const gasPaymentTag=room=>id('cipheX Play by Link · '+room);
 export const wrapPaymentData=(arena,amount)=>wrapper.encodeFunctionData('wrap',[arena,amount]);
@@ -61,4 +64,31 @@ export async function confirmedArenaPayment(provider,hash,expected){
  if(paid===undefined||paid===null)throw Error('Waiting for the encrypted payment result.');
  check(BigInt(paid)===1n,'Encrypted payment declined. Check your cZAMAMock balance and try again.');
  return {...payment,source:'credits'};
+}
+
+// Verify atomic 1-tx MatchCheckoutV8 payment (SepETH gas + ZAMAMock or shielded cZAMAMock).
+export async function confirmedCheckoutPayment(provider,hash,expected){
+ const result=await confirmed(provider,hash,{from:expected.from,to:expected.checkoutV8,value:expected.gasWei});
+ if(!result)return null;
+ const {receipt,payment}=result;
+ const logs=events(receipt.logs,expected.checkoutV8,checkoutIface,'CheckoutSubmitted');
+ check(logs.length===1,mismatch);
+ const ev=logs[0];
+ const expectedKey=expected.orderKey??id(expected.room);
+ check(
+  ev.roomId===expectedKey&&
+  ev.payer===expected.from&&
+  ev.gasWei>=expected.gasWei&&
+  ev.credits===expected.credits,
+  mismatch
+ );
+ if(ev.isBacking){
+  return {...payment,source:'backing',v8:true};
+ }
+ const handle=ev.acceptedHandle;
+ check(handle!==ZeroHash,mismatch);
+ const paid=await expected.resultOf(handle);
+ if(paid===undefined||paid===null)throw Error('Waiting for the encrypted payment result.');
+ check(BigInt(paid)===1n,'Encrypted payment declined. Check your cZAMAMock balance and try again.');
+ return {...payment,source:'credits',v8:true};
 }
