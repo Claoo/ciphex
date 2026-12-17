@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: BUSL-1.1
 pragma solidity ^0.8.27;
 
 import {FHE,euint16,euint64} from "@fhevm/solidity/lib/FHE.sol";

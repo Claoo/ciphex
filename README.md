@@ -123,4 +123,10 @@ The production Ranked v7 deployment runs on a single Compute Engine VM (`us-cent
 
 Routes and acting identities are public metadata. The host manages NPCs and reader wallets and can access the views assigned to those readers. A confirmed win opens the results screen while payouts and the replay are prepared. Jury reveals individual views and hidden map state after the match is complete. For player-funded cancellations after opening, the pool balance and earlier withdrawal amounts are publicly decrypted to calculate refunds. Completed match replays and payouts are public.
 
+## License
+
+Copyright (c) 2026 Claudiu Stirbei.
+
+cipheX is licensed under the **Business Source License 1.1 (`BUSL-1.1`)** — see [LICENSE](LICENSE). Viewing, local testing, auditing, and non-commercial evaluation (including for the Zama Developer Program) are permitted. Public hosting, production deployment, or commercial operation of cipheX without prior written permission from the author is prohibited until the Change Date (`2030-12-17`), when the code converts to `AGPL-3.0-or-later`. The `cipheX` name and logo remain reserved.
+
 The Solidity toolchain lockfile is derived from Zama's FHEVM Hardhat template. See its [license](LICENSES/Zama-Hardhat-template.txt).
