@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>Shield geometry reference</title><style>body{margin:0;background:#06131e}svg{display:block;width:1400px;height:1000px}text{font-family:Arial,sans-serif}</style><div id="drawing"></div><script type="module">
+import {sector,initialSnapshot,names} from './fixtures.mjs';
+import {deriveScene,topology} from '../../ranked/public/presentation/geometry.mjs';
+import {definitions,turretBody} from '../../ranked/public/presentation/assets.mjs';
+const levels=location.hash==='#levels',scene=deriveScene(sector,initialSnapshot());
+const single=topology([[0,0]]),P=[],S=[],G=[],L=[];let serial=0;
+const project=(v,x,y,scale)=>({x:x+v.x*scale,y:y+v.y*scale*.72});
+function roof(c,verts,active,ox,oy,scale,color,id,d){
+ const uid='guide',center=project(c,ox,oy,scale),points=verts.map(v=>project(v,ox,oy,scale));
+ const height=scale*.48,top={x:center.x,y:center.y-height};
+ const controls=p=>[{x:p.x,y:p.y-height*.7},{x:center.x+(p.x-center.x)*.55,y:center.y+(p.y-center.y)*.55-height}];
+ const curve=p=>{const [a,b]=controls(p);return `C${a.x},${a.y} ${b.x},${b.y} ${top.x},${top.y}`};
+ const polygon=points.map(v=>`${v.x},${v.y}`).join(' ');
+ P.push(`<polygon points="${points.map(v=>`${v.x},${v.y+16}`).join(' ')}" fill="#1f3643" stroke="#718b97"/><polygon points="${polygon}" fill="url(#guide-tile)" stroke="#6a8796" stroke-width="2"/><ellipse cx="${center.x}" cy="${center.y}" rx="${scale*.5}" ry="${scale*.18}" fill="none" stroke="${color}" opacity=".22"/><circle cx="${center.x}" cy="${center.y}" r="${scale*.16}" fill="url(#guide-star)"/>`);
+ for(let i=0;i<6;i++)if(active.includes(i)&&active.includes((i+1)%6)){
+  const a=points[i],b=points[(i+1)%6],[ca,cb]=controls(a);
+  S.push(`<path d="M${a.x},${a.y}L${b.x},${b.y}${curve(b)}C${cb.x},${cb.y} ${ca.x},${ca.y} ${a.x},${a.y}Z" fill="${color}" fill-opacity=".16" stroke="${color}" stroke-opacity=".22"/>`);
+ }
+ for(const i of active){const p=points[i];S.push(`<path d="M${p.x},${p.y}${curve(p)}" fill="none" stroke="${color}" stroke-width="2.5"/>`);}
+ if(active.length)S.push(`<circle cx="${top.x}" cy="${top.y}" r="4" fill="#d5fff2"/>`);
+ L.push(`<text x="${center.x}" y="${center.y+scale*.38}" text-anchor="middle" font-size="${levels?34:27}" fill="${color}" font-weight="bold">DEFENCE ${d}</text><text x="${center.x}" y="${center.y+scale*.53}" text-anchor="middle" font-size="13" letter-spacing="3" fill="#a4b9c3">${id}</text>`);
+}
+if(levels){
+ for(const [index,active]of[[4,3,2],[5,4,3,2],[0,1,2,3,4,5]].entries()){
+  const ox=250+index*450,oy=490,scale=180,c=single.cells[0],verts=c.keys.map(k=>single.vertices.find(v=>v.key===k));
+  roof(c,verts,active,ox,oy,scale,'#80e9d8','',active.length);
+  for(const i of active){const p=project(verts[i],ox,oy,scale);G.push(`<g transform="translate(${p.x},${p.y})">${turretBody('guide','#80e9d8')}</g>`);}
+ }
+}else{
+ for(const c of scene.cells){const verts=c.keys.map(k=>sector.vertices.find(v=>v.key===k)),active=c.keys.flatMap((k,i)=>scene.turrets.some(v=>v.key===k)?[i]:[]);roof(c,verts,active,700,535,170,c.owner?'#80e9d8':'#fa9d7d',names[c.id],c.defence);}
+ for(const v of scene.turrets){const p=project(v,700,535,170);G.push(`<g transform="translate(${p.x},${p.y}) scale(.8)">${turretBody('guide',v.owner?'#80e9d8':'#fa9d7d')}</g>`);}
+}
+document.getElementById('drawing').innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000">${definitions('guide')}<rect width="1400" height="1000" fill="#06131e"/><text x="700" y="72" text-anchor="middle" fill="#caf9ef" font-size="30" letter-spacing="4">SCUT MODULAR · ${levels?'DEFENCE 3 / 4 / 6':'SECTOR'}</text>${P.join('')}${S.join('')}${G.join('')}${L.join('')}</svg>`;
+</script>

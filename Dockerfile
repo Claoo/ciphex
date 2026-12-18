@@ -12,7 +12,13 @@ COPY --chown=node:node ranked/hardhat.config.cjs ./
 COPY --chown=node:node ranked/contracts ./contracts/
 RUN npx --no-install hardhat --config hardhat.config.cjs compile
 COPY --chown=node:node ranked ./
-COPY --chown=node:node arena/capacity.mjs arena/funding.mjs ../arena/
+COPY --chown=node:node tools/adaptive-release/export-artifacts.mjs tools/adaptive-release/model.mjs /workspace/tools/adaptive-release/
+RUN node /workspace/tools/adaptive-release/export-artifacts.mjs /workspace/ranked/artifacts/contracts /workspace/ranked/artifacts/adaptive-release-artifacts.json
+COPY --chown=node:node tools/build-adaptive.mjs /workspace/tools/
+COPY --chown=node:node toolchain/adaptive-sources /workspace/toolchain/adaptive-sources/
+COPY --chown=node:node design/board-probe/backend-anchor-evidence.json design/board-probe/catalog.compiled.json /workspace/design/board-probe/
+RUN node /workspace/tools/build-adaptive.mjs --check
+COPY --chown=node:node arena/capacity.mjs arena/funding.mjs arena/gas-policy.mjs ../arena/
 
 FROM base AS browser
 WORKDIR /runner
@@ -33,6 +39,7 @@ COPY --from=browser --chown=node:node /runner/node_modules ./node_modules/
 COPY --chown=node:node arena ./arena/
 COPY --chown=node:node ranked ./ranked/
 COPY --from=tests --chown=node:node /workspace/ranked/artifacts/contracts ./ranked/compiled/
+COPY --from=tests --chown=node:node /workspace/ranked/artifacts/adaptive-release-artifacts.json ./ranked/compiled/adaptive-release-artifacts.json
 COPY --from=browser --chown=node:node /runner/encrypt.js ./ranked/public/
 RUN cp node_modules/ethers/dist/ethers.min.js ranked/public/ethers.mjs
 WORKDIR /runner/ranked

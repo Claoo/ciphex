@@ -1,0 +1,7 @@
+{
+  "steps": [
+    {"id":"old-image-cold-start", "name":"gcr.io/cloud-builders/docker", "args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","--volume","/workspace:/probe:ro","--entrypoint","node","${_OLD_IMAGE}","/probe/verify-image-readonly.mjs"]},
+    {"id":"candidate-cold-start", "name":"gcr.io/cloud-builders/docker", "args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","--volume","/workspace:/probe:ro","--entrypoint","node","${_IMAGE}","/probe/verify-image-readonly.mjs","--candidate"]}
+  ],
+  "timeout":"600s"
+}

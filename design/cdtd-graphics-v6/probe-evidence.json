@@ -1,0 +1,72 @@
+{
+  "scope": "Registry/carrier compatibility only; no renderer or gameplay integration tested",
+  "consumer": "E:\\Projects\\aeVea-Studio\\studio\\project_space.py",
+  "consumerSha256": "e2a385a7ed2f8f8205a5419212daeeb4dd88744183562fe1693fd1b2bb93c966",
+  "summary": {
+    "profil": {
+      "purtator": "projects/universul-aevea/purtator-pov-n2.json",
+      "revizie": "8d1f43050cbda666a6926fc4ce7b92f39195eefb",
+      "sha256": "927c712683f422d0ace2acec3388d7ec28516608b5252f8ddb9a17d94bc9ab06",
+      "varianta": "POV",
+      "N": 2,
+      "nivel": "L2"
+    },
+    "niveluri": {
+      "L1": {
+        "celule_geometrice": 19,
+        "noduri": 186,
+        "arce": 798
+      },
+      "L2": {
+        "celule_geometrice": 169,
+        "noduri": 1566,
+        "arce": 7098
+      }
+    },
+    "fise_ancorate": 24,
+    "relatii_cu_traseu": 31
+  },
+  "negativeChecks": {
+    "duplicate-anchor": "Două fișe au aceeași ancoră CDTD.",
+    "wrong-carrier-hash": "Amprenta exportului CDTD diferă de cea din proiect."
+  },
+  "routes": {
+    "turretToEmitter": [
+      {
+        "from": "asset:turret",
+        "relation": "contains",
+        "to": "part:turret/emitter",
+        "noduri_pov": [
+          "4",
+          "2",
+          "8"
+        ]
+      }
+    ],
+    "panelToFragmentRule": [
+      {
+        "from": "scene:fragment-panel",
+        "relation": "uses",
+        "to": "asset:fragment/U",
+        "noduri_pov": [
+          "26",
+          "24",
+          "12",
+          "17"
+        ]
+      },
+      {
+        "from": "asset:fragment/U",
+        "relation": "governed-by",
+        "to": "rule:fragment-bits",
+        "noduri_pov": [
+          "17",
+          "18",
+          "12",
+          "26",
+          "24"
+        ]
+      }
+    ]
+  }
+}

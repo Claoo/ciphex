@@ -1,0 +1,115 @@
+1
+00:00:05,850 --> 00:00:10,866
+Start with the size of your table: two to eight seats. The adaptive ruleset offers
+
+2
+00:00:10,866 --> 00:00:15,883
+Blitz, Standard, and Campaign. These are round limits, not promises about minutes.
+
+3
+00:00:15,883 --> 00:00:20,778
+Larger tables use different limits. For a first game, choose a small Blitz match.
+
+4
+00:00:22,100 --> 00:00:26,843
+A match can combine wallet players, browser guests, and computer opponents where the
+
+5
+00:00:26,843 --> 00:00:31,531
+lobby supports them. Decide who is playing, how the game is funded, and whether the
+
+6
+00:00:31,531 --> 00:00:35,995
+lobby is public or private. The local contract simulator currently provides one
+
+7
+00:00:35,995 --> 00:00:37,892
+human seat and computer opponents.
+
+8
+00:00:39,225 --> 00:00:43,771
+Review the quote before confirming payment. In the local simulator, credits are
+
+9
+00:00:43,771 --> 00:00:48,544
+fictitious and the local signer pays the contracts. In a wallet game, authorize the
+
+10
+00:00:48,544 --> 00:00:53,204
+requested wallet operation yourself. An automatic transition to checkout does not
+
+11
+00:00:53,204 --> 00:00:57,977
+mean the wallet signs without your approval. Allowances and funding mode can affect
+
+12
+00:00:57,977 --> 00:00:58,545
+the steps.
+
+13
+00:00:59,850 --> 00:01:04,340
+In the Ranked lobby, use Copy invitation for the intended seat and send that link
+
+14
+00:01:04,340 --> 00:01:08,775
+privately to its player. The recipient opens it and follows the joining steps. A
+
+15
+00:01:08,775 --> 00:01:13,266
+browser guest uses the guest flow; a wallet player connects the intended account.
+
+16
+00:01:13,266 --> 00:01:16,770
+Check that the right player has actually joined before starting.
+
+17
+00:01:18,100 --> 00:01:23,114
+A public lobby can offer eligible open seats to other players. A private lobby uses
+
+18
+00:01:23,114 --> 00:01:28,128
+invitations. Availability can change while someone else joins. A listed game is not
+
+19
+00:01:28,128 --> 00:01:33,202
+a guarantee of a free seat. Resume your existing match rather than creating a second
+
+20
+00:01:33,202 --> 00:01:34,276
+lobby by accident.
+
+21
+00:01:35,600 --> 00:01:40,238
+Once the game is ready, find your capital and wait for your turn. Select a target,
+
+22
+00:01:40,238 --> 00:01:44,987
+choose the order, then adjust the contributing troops. Review before confirming. The
+
+23
+00:01:44,987 --> 00:01:49,680
+command animation is feedback; the confirmed game state decides what happened. Keep
+
+24
+00:01:49,680 --> 00:01:53,480
+enemy strength unknown instead of treating a missing number as zero.
+
+25
+00:01:54,808 --> 00:01:59,182
+After completion, open Watch replay. Start from the opening position and play
+
+26
+00:01:59,182 --> 00:02:03,780
+through the first move. Speed up to ten times, change perspective, and toggle the
+
+27
+00:02:03,780 --> 00:02:08,321
+information you want to study. Neutral troops and hidden fragments are available
+
+28
+00:02:08,321 --> 00:02:12,919
+only in an authorized observer view. Replay helps you understand the choices, not
+
+29
+00:02:12,919 --> 00:02:13,816
+just the result.

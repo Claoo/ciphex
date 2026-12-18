@@ -35,3 +35,11 @@ header,.spread,.options,.invite,.seat{flex-wrap:wrap}
 .capital-option { cursor: pointer; }
 .capital-option:hover polygon, .capital-option:focus-visible polygon { stroke: #ffe174; stroke-width: .14; }
 .capital-option:focus-visible { outline: none; }
+
+/* Card actions have their own row; their combined width must not squeeze the title. */
+.liveTile{grid-template-columns:clamp(80px,20%,130px) minmax(0,1fr);align-items:start;align-content:start;gap:14px}
+.liveTile>div{min-width:0}
+.liveTile>div:last-child{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:none}
+.liveTile>div:last-child>button,.liveTile>div:last-child>.open{font-size:13px;padding:8px 11px;min-height:36px;white-space:normal}
+.liveTile>div:last-child>p,.liveTile>div:last-child>.link-payment{flex-basis:100%}
+.liveTile:has(.link-payment)>div:last-child{max-width:none}

@@ -1,0 +1,17 @@
+01 / THE POSITION
+In the midgame, count more than systems. Look for the narrow connections between a frontier and its capital. A strategically placed capture can isolate valuable territory. Protect your own bridges while threatening an opponent's, and remember that a visual gap is not proof of weakness.
+
+02 / A REAL REPLAY EXAMPLE
+Here is a completed local replay. When C3 is captured, D3 loses its connection to the capital. Its troops and defensive rules remain in force. But reinforcement becomes unavailable, and its fragments no longer contribute to the connected collection. Restoring the route can restore that contribution.
+
+03 / MULTI-SOURCE ATTACKS
+Combine contributions from adjacent systems you own to concentrate force on one target. Each source must retain a troop. Judge the position after the attack as carefully as the attack itself. A breakthrough that leaves several weak source systems can hand the opponent a counterattack.
+
+04 / TRANSFER AND REINFORCE
+Use Transfer to reposition troops from adjacent owned systems. Respect the shared destination limit of ten. Reinforce draws from reserve into a connected owned system, also respecting its limit. These orders can prepare a later attack, but they spend a turn. Compare preparation with what the opponent can do next.
+
+05 / THE HANGAR
+A capital is more than the fleet beside its star. When active, its remaining reserve contributes to defence through the hangar. The ships are drawn outside the capital, but the rule is part of the same battle. Do not infer the hidden reserve from the number of decorative ships.
+
+MIDGAME CHECKLIST
+When your turn returns, review the recent moves. Which routes changed? Which systems became disconnected? Which fragment contributions disappeared? Update your plan before selecting an order. In a completed replay, compare perspectives to learn what you knew at the time and what only became visible afterward.

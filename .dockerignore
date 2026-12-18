@@ -7,7 +7,7 @@
 !ranked/*.mjs
 !ranked/*.cjs
 !ranked/public/
-!ranked/public/*
+!ranked/public/**
 !ranked/contracts/
 !ranked/contracts/**
 !ranked/test/
@@ -20,3 +20,13 @@
 !toolchain/runtime/tsconfig.json
 !toolchain/runtime/src/
 !toolchain/runtime/src/*.ts
+!toolchain/adaptive-sources/
+!toolchain/adaptive-sources/**
+!tools/
+!tools/build-adaptive.mjs
+!tools/adaptive-release/
+!tools/adaptive-release/*.mjs
+!design/
+!design/board-probe/
+!design/board-probe/backend-anchor-evidence.json
+!design/board-probe/catalog.compiled.json

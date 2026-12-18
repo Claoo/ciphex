@@ -1,0 +1,2 @@
+.sector-svg{display:block;touch-action:manipulation;user-select:none;overflow:visible;font-family:Inter,Segoe UI,Arial,sans-serif}
+.sector-svg text{pointer-events:none}.sector-svg [data-planet],.sector-svg [data-head],.sector-svg [data-barrel]{pointer-events:none}

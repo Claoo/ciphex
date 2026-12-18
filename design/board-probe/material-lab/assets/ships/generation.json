@@ -1,0 +1,15 @@
+{
+  "tool": "image_gen.imagegen",
+  "date": "2026-12-18",
+  "reference": "../turret-head.png",
+  "transparent_background": true,
+  "prompts": {
+    "frigate": "Use case: stylized-concept. Asset type: transparent 2D spaceship sprite for a semi-isometric sci-fi hex board web game. The reference image is MATERIAL AND DETAIL STYLE ONLY: brushed silver bevels, dark graphite armored plates, small inset vents, layered mechanical surfaces, restrained cyan windows like the reference turret. Generate ONE spacecraft, isolated, centered in a square transparent RGBA canvas. Orthographic TOP VIEW with only a subtle hint of hull height, nose pointing exactly to the RIGHT, engines to LEFT. Horizontally symmetric planform, large readable silhouette, hull spans 80% canvas width, 45% height, no clipping. Keep neutral metal dominant; tiny cyan cockpit accents. Real layered hull details visible at close zoom and clear silhouette at 30 pixels. No background, stars, floor, shadow plane, text, frame, interface, insignia, flames, exhaust, firing, projectile, motion trail, detached parts, pedestal, or extra ship. Engine flames and muzzle flashes will be separate SVG layers. Subject: compact attack frigate with a long armored wedge prow, two forward-facing inset gun barrels near the prow, broad stepped rear engine nacelles, raised central armored spine, visible panel seams and service hatches; clean purposeful coherent sci-fi design, not an airplane.",
+    "interceptor": "Use case: stylized-concept. Asset type: transparent 2D spaceship sprite for a semi-isometric sci-fi hex board web game. The reference image is MATERIAL AND DETAIL STYLE ONLY: brushed silver bevels, dark graphite armored plates, small inset vents, layered mechanical surfaces, restrained cyan windows like the reference turret. Generate ONE spacecraft, isolated, centered in a square transparent RGBA canvas. Orthographic TOP VIEW with only a subtle hint of hull height, nose pointing exactly to the RIGHT, engines to LEFT. Horizontally symmetric planform, large readable silhouette, hull spans 80% canvas width, 45% height, no clipping. Keep neutral metal dominant; tiny cyan cockpit accents. Real layered hull details visible at close zoom and clear silhouette at 30 pixels. No background, stars, floor, shadow plane, text, frame, interface, insignia, flames, exhaust, firing, projectile, motion trail, detached parts, pedestal, or extra ship. Engine flames and muzzle flashes will be separate SVG layers. Subject: nimble defensive interceptor with split swept crescent wings, narrow central arrowhead cockpit, two short forward cannon tips, small paired rear engine nozzles, compact mechanical armored hull with silver edge highlights. A distinct slender swept silhouette compared to a broad attack frigate; no external propellers."
+  },
+  "files": [
+    "frigate.png",
+    "interceptor.png"
+  ],
+  "note": "Raw generated PNGs preserved. Native SVG engine/livery/muzzle overlays animate independently; roles are cosmetic, not new game unit classes."
+}

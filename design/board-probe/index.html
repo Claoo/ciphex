@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ro">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#07131c"><title>cipheX · Sector Lab</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./probe.css"></head>
+<body>
+ <header class="topbar"><a class="wordmark" href="./">ciphe<span>X</span><small>SECTOR LAB</small></a><span class="top-caption">O partidă. Două perspective vizuale.</span><span class="lab-tag"><i></i> PROTOTIP LOCAL</span></header>
+ <main>
+  <section class="heading"><div><p class="eyebrow">ORBITAL TABLE / STUDIU 01</p><h1>Strategie, cu profunzime.</h1><p class="subtitle">Șapte sisteme. O apărare comună. Fiecare piesă, independentă.</p></div>
+   <div class="view-switch" role="group" aria-label="Mod de afișare"><button data-mode="strategy" aria-pressed="false">◇ <span>Strategie 2D</span></button><button data-mode="board" aria-pressed="true">⬡ <span>Board animat</span></button></div>
+  </section>
+  <div class="workspace">
+   <section class="map-panel" aria-label="Harta sectorului">
+    <div class="map-top"><div><span class="signal-dot"></span><span id="scene-status">SECTOR NEXUS</span></div><span class="muted" id="scene-mode">PROIECȚIE 2.5D</span></div>
+    <div class="map-overlay"><span class="eyebrow">ȚINTĂ / NEXUS</span><div class="target-metric"><span class="shield-icon">♢</span><b id="target-defence">2</b><span>DEFENCE<br><small id="target-nodes">2 noduri active</small></span></div></div>
+    <div class="compass" aria-hidden="true"><span>N</span><svg viewBox="0 0 42 48"><path d="M21 5L29 37L21 30L13 37Z" fill="none" stroke="currentColor"/><path d="M21 5V30" stroke="currentColor"/></svg></div>
+    <div id="board" class="board-host"></div>
+    <div id="fragment-panel" class="fragment-panel" hidden aria-live="polite"></div>
+    <div class="map-bottom"><div class="legend"><span><i class="mint"></i> Apărare</span><span><i class="coral"></i> Atac</span><span><i class="gold"></i> Margine protejată</span></div><div class="zoom-controls"><button id="zoom-out" aria-label="Micșorează harta">−</button><span id="zoom-label">100%</span><button id="zoom-in" aria-label="Mărește harta">+</button></div></div>
+    <div class="focus-panel" data-focus-panel hidden><div class="focus-top"><span>FOCUS / ACEEAȘI ACȚIUNE</span><button id="close-focus" class="icon-button" aria-label="Închide focus">×</button></div><div id="focus-board"></div><p>Sincronizat cu harta principală</p></div>
+   </section>
+   <aside class="sidebar">
+    <section class="control-card"><div class="section-label"><span>01 / COMANDĂ</span><span class="pill" id="order-phase">PREGĂTIT</span></div><h2>Convergență spre Nexus</h2><p class="small-copy">Trei sisteme atacă simultan. Cele două noduri eligibile susțin apărarea țintei.</p>
+     <div class="route-list"><span>VEGA</span><span>ASTER</span><span>TALOS</span><b>↗ NEXUS</b></div>
+     <button id="attack" class="primary">Pornește atacul <span>↗</span></button>
+     <div class="button-row"><button id="focus">◎ Focus</button><button id="pause" aria-pressed="false">Ⅱ Pauză</button></div>
+     <div class="fixture-result"><span class="eyebrow">REZULTAT SIMULAT</span><div class="button-row"><button id="success" disabled>Cucerire</button><button id="failure" disabled>Respins</button></div></div>
+    </section>
+    <section class="control-card inspector"><div class="section-label"><span>02 / INSPECTOR</span><span class="tiny-dot"></span></div><div id="inspection"></div><p class="hint">Selectează un sistem sau un tun pentru a vedea contribuțiile comune.</p></section>
+    <section class="control-card collection"><div class="section-label"><span>03 / COLECȚIE</span><span class="pill" id="u-count">2 / 3</span></div><div class="collection-main"><div id="u-preview"></div><div><h2>Safe Retreat</h2><p class="small-copy">Familia U<br>Trei piese independente</p></div></div>
+     <button id="fragment" class="secondary">Descoperă ultima piesă <span>＋</span></button>
+     <button id="swap" class="text-button">Testează schimbarea piesei · 2/3 → 2/3</button>
+    </section>
+   </aside>
+  </div>
+  <footer class="lab-footer"><div><b id="catalog-status">CDTD</b><span>Fără API, wallet sau tranzacții. Rezultatele sunt fixture-uri.</span></div><div class="footer-actions"><label><input id="reduced" type="checkbox"> Mișcare redusă</label><button id="reset">↺ Resetează sectorul</button></div></footer>
+  <p id="announcement" class="announcement" role="status" aria-live="polite">Selectează Board sau Strategie. Poți comuta și în timpul atacului.</p>
+ </main>
+ <script type="module" src="./probe.mjs"></script>
+</body></html>

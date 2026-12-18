@@ -1,0 +1,20 @@
+01 / MATCH LENGTH
+Start with the size of your table: two to eight seats. The adaptive ruleset offers Blitz, Standard, and Campaign. These are round limits, not promises about minutes. Larger tables use different limits. For a first game, choose a small Blitz match.
+
+02 / PARTICIPANTS
+A match can combine wallet players, browser guests, and computer opponents where the lobby supports them. Decide who is playing, how the game is funded, and whether the lobby is public or private. The local contract simulator currently provides one human seat and computer opponents.
+
+03 / CHECKOUT
+Review the quote before confirming payment. In the local simulator, credits are fictitious and the local signer pays the contracts. In a wallet game, authorize the requested wallet operation yourself. An automatic transition to checkout does not mean the wallet signs without your approval. Allowances and funding mode can affect the steps.
+
+04 / INVITE YOUR PLAYERS
+In the Ranked lobby, use Copy invitation for the intended seat and send that link privately to its player. The recipient opens it and follows the joining steps. A browser guest uses the guest flow; a wallet player connects the intended account. Check that the right player has actually joined before starting.
+
+05 / FIND A MATCH
+A public lobby can offer eligible open seats to other players. A private lobby uses invitations. Availability can change while someone else joins. A listed game is not a guarantee of a free seat. Resume your existing match rather than creating a second lobby by accident.
+
+06 / YOUR FIRST COMMAND
+Once the game is ready, find your capital and wait for your turn. Select a target, choose the order, then adjust the contributing troops. Review before confirming. The command animation is feedback; the confirmed game state decides what happened. Keep enemy strength unknown instead of treating a missing number as zero.
+
+07 / WATCH REPLAY
+After completion, open Watch replay. Start from the opening position and play through the first move. Speed up to ten times, change perspective, and toggle the information you want to study. Neutral troops and hidden fragments are available only in an authorized observer view. Replay helps you understand the choices, not just the result.

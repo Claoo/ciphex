@@ -1,0 +1,394 @@
+{
+  "schema": 1,
+  "source": "local-clear-synthetic-v9",
+  "records": [
+    {
+      "file": "gemini.json",
+      "seats": 2,
+      "rounds": 30,
+      "moves": 31,
+      "winner": 0,
+      "name": "Gemini",
+      "cells": 25,
+      "moments": [
+        {
+          "index": 1,
+          "label": "Opening"
+        },
+        {
+          "index": 7,
+          "label": "Safe Retreat ready"
+        },
+        {
+          "index": 9,
+          "label": "Resupply"
+        },
+        {
+          "index": 10,
+          "label": "A broken link"
+        },
+        {
+          "index": 14,
+          "label": "Repelled attack"
+        },
+        {
+          "index": 15,
+          "label": "Midgame"
+        },
+        {
+          "index": 18,
+          "label": "Combined attack"
+        },
+        {
+          "index": 31,
+          "label": "Finish"
+        }
+      ],
+      "counts": {
+        "attack": 26,
+        "capture": 23,
+        "repel": 3,
+        "transfer": 2,
+        "reinforce": 3,
+        "pass": 0,
+        "withdraw": 0,
+        "reserveSpent": 24,
+        "reserveAbsorbed": 0,
+        "reserveWithdrawn": 0,
+        "reserveForfeited": 0
+      }
+    },
+    {
+      "file": "triangulum.json",
+      "seats": 3,
+      "rounds": 30,
+      "moves": 83,
+      "winner": 1,
+      "name": "Triangulum",
+      "cells": 36,
+      "moments": [
+        {
+          "index": 1,
+          "label": "Opening"
+        },
+        {
+          "index": 7,
+          "label": "Safe Retreat ready"
+        },
+        {
+          "index": 14,
+          "label": "Resupply"
+        },
+        {
+          "index": 19,
+          "label": "Combined attack"
+        },
+        {
+          "index": 24,
+          "label": "A broken link"
+        },
+        {
+          "index": 29,
+          "label": "Repelled attack"
+        },
+        {
+          "index": 41,
+          "label": "Midgame"
+        },
+        {
+          "index": 83,
+          "label": "Finish"
+        }
+      ],
+      "counts": {
+        "attack": 62,
+        "capture": 53,
+        "repel": 9,
+        "transfer": 13,
+        "reinforce": 7,
+        "pass": 1,
+        "withdraw": 0,
+        "reserveSpent": 44,
+        "reserveAbsorbed": 0,
+        "reserveWithdrawn": 0,
+        "reserveForfeited": 0
+      }
+    },
+    {
+      "file": "crux.json",
+      "seats": 4,
+      "rounds": 35,
+      "moves": 111,
+      "winner": 2,
+      "name": "Crux",
+      "cells": 49,
+      "moments": [
+        {
+          "index": 1,
+          "label": "Opening"
+        },
+        {
+          "index": 9,
+          "label": "Safe Retreat ready"
+        },
+        {
+          "index": 10,
+          "label": "Repelled attack"
+        },
+        {
+          "index": 14,
+          "label": "Resupply"
+        },
+        {
+          "index": 20,
+          "label": "A broken link"
+        },
+        {
+          "index": 31,
+          "label": "Combined attack"
+        },
+        {
+          "index": 55,
+          "label": "Midgame"
+        },
+        {
+          "index": 111,
+          "label": "Finish"
+        }
+      ],
+      "counts": {
+        "attack": 66,
+        "capture": 61,
+        "repel": 5,
+        "transfer": 22,
+        "reinforce": 5,
+        "pass": 18,
+        "withdraw": 0,
+        "reserveSpent": 34,
+        "reserveAbsorbed": 0,
+        "reserveWithdrawn": 0,
+        "reserveForfeited": 0
+      }
+    },
+    {
+      "file": "lyra.json",
+      "seats": 5,
+      "rounds": 35,
+      "moves": 144,
+      "winner": 3,
+      "name": "Lyra",
+      "cells": 61,
+      "moments": [
+        {
+          "index": 1,
+          "label": "Opening"
+        },
+        {
+          "index": 12,
+          "label": "Safe Retreat ready"
+        },
+        {
+          "index": 17,
+          "label": "A broken link"
+        },
+        {
+          "index": 19,
+          "label": "Resupply"
+        },
+        {
+          "index": 22,
+          "label": "Repelled attack"
+        },
+        {
+          "index": 28,
+          "label": "Combined attack"
+        },
+        {
+          "index": 72,
+          "label": "Midgame"
+        },
+        {
+          "index": 144,
+          "label": "Finish"
+        }
+      ],
+      "counts": {
+        "attack": 102,
+        "capture": 93,
+        "repel": 9,
+        "transfer": 20,
+        "reinforce": 14,
+        "pass": 8,
+        "withdraw": 0,
+        "reserveSpent": 97,
+        "reserveAbsorbed": 0,
+        "reserveWithdrawn": 0,
+        "reserveForfeited": 0
+      }
+    },
+    {
+      "file": "orion.json",
+      "seats": 6,
+      "rounds": 40,
+      "moves": 197,
+      "winner": 0,
+      "name": "Orion",
+      "cells": 73,
+      "moments": [
+        {
+          "index": 1,
+          "label": "Opening"
+        },
+        {
+          "index": 15,
+          "label": "Safe Retreat ready"
+        },
+        {
+          "index": 27,
+          "label": "Repelled attack"
+        },
+        {
+          "index": 29,
+          "label": "Resupply"
+        },
+        {
+          "index": 30,
+          "label": "A broken link"
+        },
+        {
+          "index": 45,
+          "label": "Combined attack"
+        },
+        {
+          "index": 98,
+          "label": "Midgame"
+        },
+        {
+          "index": 197,
+          "label": "Finish"
+        }
+      ],
+      "counts": {
+        "attack": 139,
+        "capture": 136,
+        "repel": 3,
+        "transfer": 41,
+        "reinforce": 16,
+        "pass": 1,
+        "withdraw": 0,
+        "reserveSpent": 120,
+        "reserveAbsorbed": 8,
+        "reserveWithdrawn": 0,
+        "reserveForfeited": 0
+      }
+    },
+    {
+      "file": "pleiade.json",
+      "seats": 7,
+      "rounds": 40,
+      "moves": 259,
+      "winner": -1,
+      "name": "Pleiade",
+      "cells": 85,
+      "moments": [
+        {
+          "index": 1,
+          "label": "Opening"
+        },
+        {
+          "index": 20,
+          "label": "Repelled attack"
+        },
+        {
+          "index": 21,
+          "label": "Safe Retreat ready"
+        },
+        {
+          "index": 23,
+          "label": "Resupply"
+        },
+        {
+          "index": 24,
+          "label": "A broken link"
+        },
+        {
+          "index": 45,
+          "label": "Combined attack"
+        },
+        {
+          "index": 129,
+          "label": "Midgame"
+        },
+        {
+          "index": 259,
+          "label": "Finish"
+        }
+      ],
+      "counts": {
+        "attack": 176,
+        "capture": 157,
+        "repel": 19,
+        "transfer": 30,
+        "reinforce": 18,
+        "pass": 35,
+        "withdraw": 0,
+        "reserveSpent": 130,
+        "reserveAbsorbed": 1,
+        "reserveWithdrawn": 0,
+        "reserveForfeited": 0
+      }
+    },
+    {
+      "file": "octans.json",
+      "seats": 8,
+      "rounds": 40,
+      "moves": 124,
+      "winner": 3,
+      "name": "Octans",
+      "cells": 97,
+      "moments": [
+        {
+          "index": 1,
+          "label": "Opening"
+        },
+        {
+          "index": 17,
+          "label": "Repelled attack"
+        },
+        {
+          "index": 18,
+          "label": "Safe Retreat ready"
+        },
+        {
+          "index": 25,
+          "label": "Resupply"
+        },
+        {
+          "index": 33,
+          "label": "A broken link"
+        },
+        {
+          "index": 62,
+          "label": "Combined attack"
+        },
+        {
+          "index": 124,
+          "label": "Finish"
+        }
+      ],
+      "counts": {
+        "attack": 89,
+        "capture": 81,
+        "repel": 8,
+        "transfer": 15,
+        "reinforce": 13,
+        "pass": 7,
+        "withdraw": 0,
+        "reserveSpent": 91,
+        "reserveAbsorbed": 0,
+        "reserveWithdrawn": 0,
+        "reserveForfeited": 0
+      }
+    }
+  ]
+}

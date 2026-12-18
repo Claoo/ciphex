@@ -1,0 +1,11 @@
+{
+  "tool": "image_gen.imagegen",
+  "date": "2026-12-18",
+  "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated classical Be star with its gaseous equatorial decretion disk, as an astronomically informed artist illustration, not an observational photograph. A luminous pale blue-white slightly oblate stellar photosphere centered exactly in a square canvas, star diameter approximately 32% of canvas. Surround it with a clearly visible thin continuous glowing gaseous disk reaching 80% of canvas width, seen obliquely as a broad ellipse with a diagonal major axis rising 20 degrees to the right. Disk material connects to the stellar equator with no empty Saturn-like gap: diffuse translucent flowing gas, subtle radial brightness falloff, pearl blue and restrained warm rose hydrogen-emission highlights, no hard metallic or rocky rings. The back half passes behind the bright star; the front half faintly veils its lower equator. Preserve clear silhouette at icon sizes: small bright core plus a wide inclined gas disk, obviously unlike a plain round white star. Delicate surface detail and restrained halo. Match polished detailed luminous star game sprites, physically motivated shape, no giant nebula. Genuine transparent RGBA backdrop including soft halo. At least 8% transparent margin, no clipped disk. No black background, no starfield, no text, labels, frame, hexagon, pedestal, separate UI orbit ring, planets, companion, jets, black hole, gravitational lensing, accretion vortex, or watermark.",
+  "transparent_background": true,
+  "asset": "be-disc.png",
+  "replacesInCatalog": "blue-b.png",
+  "originalPreserved": true,
+  "reference": "https://chara.gsu.edu/science-highlights/be-stars",
+  "note": "Artist illustration; disk brightness exaggerated for game readability. B spectral subtype, not a new exclusive evolutionary class."
+}

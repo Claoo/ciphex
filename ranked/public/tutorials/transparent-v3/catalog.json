@@ -1,0 +1,186 @@
+[
+  {
+    "id": "01-trailer",
+    "title": "They see your territory. Not your next move.",
+    "label": "OFFICIAL TRAILER · LOCAL REVIEW CUT",
+    "duration": 58.791666666666664,
+    "chapters": [
+      {
+        "title": "INTRO · cipheX",
+        "start": 0
+      },
+      {
+        "title": "CONFIDENTIAL STRATEGY",
+        "start": 5.5
+      },
+      {
+        "title": "CLAIM THE STARS",
+        "start": 14.791667
+      },
+      {
+        "title": "COMBINE YOUR FORCES",
+        "start": 22.375
+      },
+      {
+        "title": "DISCOVER · CONNECT · COMPLETE",
+        "start": 29.916667
+      },
+      {
+        "title": "TWO TO EIGHT SEATS",
+        "start": 39.958333
+      },
+      {
+        "title": "cipheX",
+        "start": 49.041667
+      }
+    ]
+  },
+  {
+    "id": "02-start-and-invite",
+    "title": "Choose your match. Bring your players.",
+    "label": "GETTING STARTED · ADAPTIVE RULESET",
+    "duration": 134.79166666666666,
+    "chapters": [
+      {
+        "title": "INTRO · cipheX",
+        "start": 0
+      },
+      {
+        "title": "01 / MATCH LENGTH",
+        "start": 5.5
+      },
+      {
+        "title": "02 / PARTICIPANTS",
+        "start": 21.75
+      },
+      {
+        "title": "03 / CHECKOUT",
+        "start": 38.875
+      },
+      {
+        "title": "04 / INVITE YOUR PLAYERS",
+        "start": 59.5
+      },
+      {
+        "title": "05 / FIND A MATCH",
+        "start": 77.75
+      },
+      {
+        "title": "06 / YOUR FIRST COMMAND",
+        "start": 95.25
+      },
+      {
+        "title": "07 / WATCH REPLAY",
+        "start": 114.458333
+      }
+    ]
+  },
+  {
+    "id": "03-opening",
+    "title": "Opening: expand with a plan.",
+    "label": "TACTICS 01 · OPENING",
+    "duration": 112.79166666666667,
+    "chapters": [
+      {
+        "title": "INTRO · cipheX",
+        "start": 0
+      },
+      {
+        "title": "01 / THE FIRST TURN",
+        "start": 5.5
+      },
+      {
+        "title": "02 / CONNECTED EXPANSION",
+        "start": 23.166667
+      },
+      {
+        "title": "03 / ATTACK MATH",
+        "start": 40.625
+      },
+      {
+        "title": "04 / SOURCES AND RESERVE",
+        "start": 59.541667
+      },
+      {
+        "title": "05 / FRAGMENTS",
+        "start": 76.75
+      },
+      {
+        "title": "OPENING CHECKLIST",
+        "start": 95.333333
+      }
+    ]
+  },
+  {
+    "id": "04-midgame",
+    "title": "Midgame: control the connections.",
+    "label": "TACTICS 02 · MIDGAME",
+    "duration": 112.91666666666667,
+    "chapters": [
+      {
+        "title": "INTRO · cipheX",
+        "start": 0
+      },
+      {
+        "title": "01 / THE POSITION",
+        "start": 5.5
+      },
+      {
+        "title": "02 / A REAL REPLAY EXAMPLE",
+        "start": 22.75
+      },
+      {
+        "title": "03 / MULTI-SOURCE ATTACKS",
+        "start": 41.625
+      },
+      {
+        "title": "04 / TRANSFER AND REINFORCE",
+        "start": 58.458333
+      },
+      {
+        "title": "05 / THE HANGAR",
+        "start": 77.666667
+      },
+      {
+        "title": "MIDGAME CHECKLIST",
+        "start": 93.958333
+      }
+    ]
+  },
+  {
+    "id": "05-endgame",
+    "title": "Endgame: finish the objective.",
+    "label": "TACTICS 03 · ENDGAME",
+    "duration": 115.91666666666667,
+    "chapters": [
+      {
+        "title": "INTRO · cipheX",
+        "start": 0
+      },
+      {
+        "title": "01 / THE REMAINING TURNS",
+        "start": 5.5
+      },
+      {
+        "title": "02 / THE PUZZLE",
+        "start": 20.916667
+      },
+      {
+        "title": "03 / INHERITANCE",
+        "start": 39.583333
+      },
+      {
+        "title": "04 / SAFE RETREAT",
+        "start": 58.875
+      },
+      {
+        "title": "05 / CONFIRMATION",
+        "start": 79.125
+      },
+      {
+        "title": "ENDGAME CHECKLIST",
+        "start": 97.541667
+      }
+    ]
+  }
+]

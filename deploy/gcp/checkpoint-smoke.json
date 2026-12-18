@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {"id":"prepare-synthetic-storage","name":"gcr.io/cloud-builders/docker","entrypoint":"sh","args":["-c","mkdir -p /workspace/probe-secrets /workspace/probe-matches && chmod 0777 /workspace/probe-secrets /workspace/probe-matches"]},
+    {"id":"old-before","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","-v","/workspace:/probe:ro","-v","/workspace/probe-secrets:/secrets","-v","/workspace/probe-matches:/matches","--entrypoint","node","${_OLD_IMAGE}","/probe/release-checkpoint-probe.mjs","old-before"]},
+    {"id":"candidate","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","-v","/workspace:/probe:ro","-v","/workspace/probe-secrets:/secrets","-v","/workspace/probe-matches:/matches","--entrypoint","node","${_IMAGE}","/probe/release-checkpoint-probe.mjs","candidate"]},
+    {"id":"old-after","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","-v","/workspace:/probe:ro","-v","/workspace/probe-secrets:/secrets","-v","/workspace/probe-matches:/matches","--entrypoint","node","${_OLD_IMAGE}","/probe/release-checkpoint-probe.mjs","old-after"]}
+  ],
+  "timeout":"900s"
+}

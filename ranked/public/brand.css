@@ -1,0 +1,6 @@
+/* Relic logo with actual alpha transparency; no frame or background plate. */
+a.site-brand{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0;line-height:0;text-decoration:none;background:transparent;border:0;border-radius:0;box-shadow:none}
+.site-brand img{display:block;width:150px;height:auto;max-width:100%;object-fit:contain}
+header:has(.site-brand){padding-top:8px;padding-bottom:8px}
+.site-brand:focus-visible{outline:2px solid #8aefd0;outline-offset:4px}
+@media(max-width:600px){.site-brand img{width:128px}}

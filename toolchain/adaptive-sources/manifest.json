@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "source": "artifacts/optimization-bench-20261218/contracts",
+  "description": "Exact measured Solidity prerequisites and optimized templates retained from the local benchmark. SHA256 is over UTF-8 bytes with LF line endings. This manifest establishes source provenance, not on-chain activation or performance.",
+  "files": {
+    "RankBoardV9.sol": "06fc0c1238a8f445517cc65542a8c667f147fb043f287fe4e743094bebb167a7",
+    "RankCombatV9.sol": "a71c0a7064920c9ba685c360c5bef22d76d2704af2d6ceee15b7c1b5b383d67b",
+    "RankBoardCatalog.sol": "c1bd3d0679e46124834d90bf42d970bed87d6523fb4b42da17714695abe0da40",
+    "RankCombatOptimized.sol": "e0c4d76fcdb6b062e3f6c28b258dd1d5238da61aa792c5ae52f63cb6e235617c"
+  }
+}

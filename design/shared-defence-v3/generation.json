@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-17",
+  "method": "built-in image_gen",
+  "workflow": "aeVea Studio: approved reference, static concepts, review, local archive",
+  "status": "Neevaluata de utilizator",
+  "reference": "../defence-concepts-v2/defence-3.png",
+  "acceptedCorrection": "Un singur tun pe nodul geometric comun. Fara duplicate retrase in fiecare hexagon. Tunul deserveste toate sistemele pentru care acel colt contribuie conform regulilor.",
+  "ruleSource": "../../ranked/public/rules.mjs:19",
+  "validation": {
+    "maps": 7,
+    "statesPerMap": 34,
+    "cellComparisons": 14484,
+    "mismatches": 0,
+    "method": "Deduplicated geometric vertices; count active incident vertices per cell and compare to defence(). States: initial, all same owner, 32 deterministic ownership assignments per map."
+  },
+  "implementationProposal": {
+    "node": "Global vertex ID, single object and list of incident cell IDs. Active only when all real incident cells have same owner. Exterior is protected, not an enemy owner. No invented alliance system.",
+    "render": "One base and turret per active vertex, referenced by all beneficiary shields. Defence per cell remains authoritative rules.mjs output. Invisible gun at mixed-owner node. Recompute affected vertices after ownership changes.",
+    "border": "Deduplicate exterior sides; pale-gold low fence on missing-neighbor sides only. Each contributing corner counts once, including boundary corners. No new gameplay bonus.",
+    "layers": [
+      "map tiles and border rail",
+      "unique shared bases",
+      "rotating gun heads",
+      "recoiling barrels",
+      "separate shield meshes and node feed lines",
+      "muzzle flashes, projectiles, impacts",
+      "screen-readable Defence labels"
+    ],
+    "animation": "One yaw and recoil state per shared turret, not one per cell. Power rays originate from fixed base emitters independently of gun direction. Animate firing only for authorized battle events; decorative geometry does not change game calculations.",
+    "camera": "Raster sheets describe appearance and parts. Faithful freely rotating 3D needs separately authored geometry and materials; flat crops alone do not provide unseen turret angles. No claim that these PNGs are rigged assets.",
+    "lod": "Full guns and shield detail at zoom; simplified shared sockets and faint shield lines at overview. Selection changes emphasis, not Defence."
+  },
+  "review": [
+    {
+      "id": "V1",
+      "state": "checked",
+      "finding": "Close-up has one shared gun and three separate feed rays; +1 labels denote local contribution."
+    },
+    {
+      "id": "V2",
+      "state": "checked",
+      "finding": "Cluster has seven same-owner hexes, six unique central shared guns, pale-gold outer rim. All cells show 6; selected center has stronger lattice. Perimeter machinery simplified at this overview."
+    },
+    {
+      "id": "V3",
+      "state": "resolved",
+      "finding": "Exploded plate incorrectly labelled shield patch HARTA; corrected to SCUT and visually checked."
+    },
+    {
+      "id": "V4",
+      "state": "limitation",
+      "finding": "Concept images are not pixel-exact topology or executable/render performance evidence. Production node count and visibility must come from deduplicated map data."
+    }
+  ],
+  "finals": [
+    {
+      "id": "shared-node-v3",
+      "prompt": "Use case: stylized-concept. A polished landscape close-up concept for the cipheX strategy game. Image 1 is approved STYLE reference: obsidian beveled hex platforms, golden suns and blue planets, transparent cyan node lattice, restrained navy background, compact circular-base twin-barrel gamma-ray turrets.\nShow exactly THREE same-faction cyan hexagonal systems meeting at ONE common corner. Frame close around their junction so only portions of the three cells are visible, their three golden suns farther from junction within their respective interiors. Accurate honeycomb junction: three straight dark seams radiating 120 degrees apart in the board plane from the central common vertex. No gaps. Camera orthographic oblique from above.\nEXACTLY ONE SHARED GUN stands centered on that common vertex, bridging the junction symmetrically, a single circular stationary base, one swivel head, two barrels. Absolutely no duplicated guns on either side of seam, no three satellite guns, no inward-offset per-cell guns. Gun style and shape match reference.\nA separate non-weapon emitter on the shared base sends exactly THREE thin mint energy-feed rays, each ray into one distinct glowing node of one of the three separate neighboring shield domes. One gun supports three systems. Three small partial transparent lattice patches stay within their respective cells, not one giant shared dome. The power rays are separate from physical gun barrels, which are idle facing upper right. No firing, ships, battle effects.\nBottom caption on navy margin exactly \"UN TUN · TREI SISTEME\". Small shield +1 badges near each respective feed destination indicate this corner's contribution, NOT the total Defence. The single gun is the focal point, all three connections traceable. No other weapons in crop. No asteroids, rocks, Encrypted, huge UI, labels A B C or body text. Clean reusable game asset visualization.",
+      "file": "shared-node-v3.png",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-24969d49-1c9c-45bf-8ea2-dfcfe90428a2.png"
+    },
+    {
+      "id": "cluster-edge-v3",
+      "prompt": "Use case: stylized-concept. ONE landscape game art concept image of the cipheX board, visually matching Image 1 as STYLE reference: dark navy, obsidian beveled metallic hex platforms, warm golden stars and blue planets, mint lattice shields and twin-barrel compact gamma-ray guns. Orthographic camera mildly tilted from above. Readable clean low-complexity game assets.\nShow a perfect honeycomb island of EXACTLY SEVEN contiguous equal hexagons: ONE middle hexagon and SIX around it. Shared edges touch exactly. Each contains one small golden sun and two blue planets on fine orbits. All seven owned by same cyan player. Each shows a prominent readable \"6\" beside a small shield outline near its lower INSIDE edge; no projecting plaques, no names. Every cell is Defence 6 because its neighbors are same owner or map exterior.\nCRITICAL: defence guns exist at UNIQUE GEOMETRIC VERTICES of the combined honeycomb, NEVER one duplicate per hexagon. At every corner shared between cells only ONE centered gun/base serves all incident friendly cells. No guns inset inside corners, no pair or triplet of adjacent guns at one intersection. In particular SIX distinct shared vertices surround the CENTER hex, each carries ONE small gun, each shared with its TWO neighboring outer hexes. Render these six selected guns clearly, each with a separate rear power emitter sending fine cyan support lines into the three incident cells. All other perimeter mounts are tiny simple glowing sockets at this map zoom, with very small barrel silhouettes; don't crowd scene with large guns. Use a coherent hierarchy.\nThe selected center system has a visibly readable transparent cyan geodesic dome. Outer six systems have MUCH fainter sparse node lattice domes, allowing boundaries and stars to remain readable. Center outline slightly stronger. Do not join all domes into one.\nMap border protection: only the EXTERNAL contour of the seven-hex island has a thin continuous pearl-white/pale-gold rail following every external segment and concave turn. Along external edges a VERY LOW translucent pearl-gold energy fence, about the height of a gun base, with fine vertical ticks. Internal shared seams stay dark/cyan, NO gold internal seams. At exterior convex corners show a small pale-gold energy feed rising from the boundary rail to the gun generator. These border lines visualize protected sides; no extra guns or +bonus. Beyond rim pure navy void, NO rocks or asteroids.\nA small unobtrusive caption in the left negative space \"PROTECTIE DE MARGINE\" with one thin leader pointing to an exterior gold edge. Composition entire seven-cell island visible with margins. No enemies, Encrypted, secrets, giant sci-fi scenery, extra cells or duplicated machinery. This is the gameplay overview of the previously approved individual tile.",
+      "file": "cluster-edge-v3.png",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-60ad2fc6-d5bd-4a7e-b1c2-0be2df223ba2.png"
+    },
+    {
+      "id": "layers-v3",
+      "prompt": "Use case: stylized-concept, technical game asset plate. Create ONE elegant landscape design image for cipheX. Image 1 is approved style and exact object identity reference. Explain how its ONE SHARED twin-barrel turret and shield are separate animatable objects. Same navy, gunmetal, cyan clean modest-detail 2.5D look; no photoreal machinery.\nComposition two columns. LEFT 60%: vertically exploded view of ONE turret over a cropped three-hex junction. At bottom three contiguous flat obsidian hex platform portions meet at a single corner. ONE circular stationary gun base hovers a little above exactly that common vertex. Above that base ONE angular gun head separated on its rotation spindle. Above/in front the matched pair of short cylindrical barrels floats slightly apart from the head, still aligned as parts of the SAME gun. A subtle cyan curved yaw arrow circles spindle; two small linear arrows indicate barrel recoil. Above/right a small separated translucent cyan polygon shield patch with three bright nodes; a thin energy line links the base's separate emitter to this patch. Keep the assembly mechanically plausible, no second turret or duplicate base.\nRIGHT 40%: three small neatly separated explanatory insets with brief labels. Top inset a simple separate cyan polygon/node shield patch labelled \"SCUT · PULS\". Middle inset a tiny muzzle flash and thin cyan beam labelled \"FOC · IMPACT\". Bottom inset a crisp shield icon and numeral 3 labelled \"DEFENCE · HUD\". These are isolated effects, not new turrets.\nShort readable labels next to the exploded parts using restrained fine leader lines: \"TEVI · RECUL\", \"CAP · ROTATIE\", \"BAZA · FIXA\", \"HARTA\". Main heading at top exactly \"UN SINGUR OBIECT · PIESE ANIMABILE\". Clean typography, generous negative space. No other paragraphs, no asteroids, rocks, Encrypted, people, enemies, or scenic clutter. This is a static breakdown illustration, NOT a completed animation and NOT a texture atlas. Preserve the turret identity from reference. Show no per-cell inset mounts.",
+      "correction": "Precise typography correction only. Keep ALL artwork, composition, turret parts, arrows, leaders, effects and other labels unchanged. In the upper-middle there is a label \"HARTA\" pointing to the glowing triangular shield patch. That label is wrong: replace exactly \"HARTA\" with \"SCUT\". Do not move or add any object or label. The rest of the image is correct.",
+      "file": "layers-v3.png",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-e74129fb-22e0-4fd8-91bc-56988e4209d8.png"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "source": "local-clear-synthetic-v9",
+  "onChain": false,
+  "files": [
+    {
+      "file": "crux.json",
+      "sha256": "a22ac510899493493f91dd44f5b0f2927b9891661d091ba5400c85557c2176df"
+    },
+    {
+      "file": "gemini.json",
+      "sha256": "29d75a136d1e5dc0d69edd5df4b348eb761343368e781771a7e9d5cc4e4796f0"
+    },
+    {
+      "file": "index.json",
+      "sha256": "88f4fc56720857cb2d08abe2bcf85845955047925e76307bea2b8482b35be804"
+    },
+    {
+      "file": "lyra.json",
+      "sha256": "cf81c9d5a9737282b3203ef00694accea24765b90925b6db5bd9f4972fd8c95d"
+    },
+    {
+      "file": "octans.json",
+      "sha256": "070fdc9a00fc9c2c6819cf3a9687ca31dc5627c90264222ae6506250797c7beb"
+    },
+    {
+      "file": "orion.json",
+      "sha256": "7164ceabe0ed64a0059100f8f64b0baece521f1145ab7fa0c9fb8e8e850a0777"
+    },
+    {
+      "file": "pleiade.json",
+      "sha256": "910c52ffd88f6ada206d9cbb3a26cce5507faeef10aa55740a84f4480d5eba72"
+    },
+    {
+      "file": "triangulum.json",
+      "sha256": "cd898a2f28d1d83965fb4e23459d0660475574eff1177bd10ea99bd4e79d28fd"
+    }
+  ]
+}

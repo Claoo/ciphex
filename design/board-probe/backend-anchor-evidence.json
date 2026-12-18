@@ -1,0 +1,17 @@
+{
+  "status": "candidate-anchors-validated-not-compiled",
+  "anchors": {
+    "map:gemini": "100",
+    "map:triangulum": "101",
+    "map:crux": "102",
+    "map:lyra": "103",
+    "map:orion": "104",
+    "map:pleiade": "105",
+    "map:octans": "106",
+    "ruleset:ranked-v9-legacy": "107",
+    "ruleset:ranked-v9-adaptive-1": "108"
+  },
+  "records": 38,
+  "relations": 45,
+  "note": "Final backend logical IDs validated against Studio. Public manifest is unchanged."
+}

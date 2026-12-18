@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-18",
+  "method": "built-in image_gen",
+  "workflow": "aeVea Studio image storyboards plus aevea-web-engineering / software_architect source review",
+  "status": "Neevaluata de utilizator",
+  "userClarification": "Use existing U/K/X names, 3/6/4 pieces.",
+  "scope": "Architecture recommendation and static raster drawings only. No app, video, GPU performance claim or deployment.",
+  "references": [
+    "../attack-storyboards-v4/06-attack-motion.png",
+    "../shared-defence-v3/cluster-edge-v3.png"
+  ],
+  "implementation": "Persistent SVG board, Canvas2D effects, CSS/WAAPI, shared projected scene and timeline. No WebGL/WebGPU/3D engine; browser GPU use not controlled by app.",
+  "review": [
+    {
+      "id": "F01",
+      "state": "checked",
+      "finding": "U states 0/3 through3/3 contain respectively 0,1,2,3 mint pieces; empty sockets remain visible."
+    },
+    {
+      "id": "F02",
+      "state": "resolved",
+      "finding": "Initial K5/6 and two storyboard rings contained four pieces. Left-middle sector filled; final rings now have five installed and upper-left empty."
+    },
+    {
+      "id": "F03",
+      "state": "checked",
+      "finding": "X0/4 through4/4 display correct number of amber arms; final lower-left piece fits missing socket."
+    },
+    {
+      "id": "F04",
+      "state": "resolved",
+      "finding": "UI topbar originally used generic ring for U and complete X at3/4; replaced with U2/3 and X3/4 forms."
+    },
+    {
+      "id": "F05",
+      "state": "checked",
+      "finding": "UI inset above board retains visible board; K5→6 transition is separate from already confirmed HUD6/6."
+    },
+    {
+      "id": "F06",
+      "state": "limitation",
+      "finding": "Sheets illustrate prefix subsets only. Real app requires per-bit visibility, arbitrary subsets and original gameplay authorization."
+    },
+    {
+      "id": "F07",
+      "state": "limitation",
+      "finding": "Flattened images are not exported individual animation assets. GPU/CPU performance unmeasured."
+    }
+  ],
+  "validation": {
+    "source": "ranked/public/rules.mjs::progress",
+    "maskStates": 8192,
+    "mismatches": 0,
+    "equalCountExample": {
+      "beforeU": 3,
+      "afterU": 6,
+      "beforeCount": 2,
+      "afterCount": 2,
+      "gained": 4,
+      "lost": 1
+    }
+  },
+  "finals": [
+    {
+      "id": "u-fragment",
+      "prompt": "Create ONE detailed landscape STATIC game-art storyboard sheet for cipheX. Reference supplies established style only: navy, gunmetal bevels, crisp restrained glowing lines, clean reusable pseudo-3D 2D assets, thin elegant panel frames. New subject: U / SAFE RETREAT, a collectible assembled from EXACTLY THREE DISTINCT PIECES. Color mint/cyan. This is a physical U-shaped mechanical rescue bracket, open at TOP, not a closed padlock or a shield. Three parts: U1 = left vertical arm, U2 = curved bottom bridge, U3 = right vertical arm. Show visible seams between these three pieces, no extra collectible piece in the center. All states same frontal slightly elevated orthographic camera, no changing shape.\nTOP HALF: four large side-by-side states with labels \"0/3\", \"1/3\", \"2/3\", \"3/3\". In 0/3 ONLY an empty dark gunmetal backing socket outlines the full U with three recessed EMPTY compartments, no lit collectible piece. In1/3 left arm installed and mint-lit, other two slots dark and empty. In2/3 left arm plus curved bottom bridge installed, right arm visibly EMPTY dark recess. In3/3 all three installed, coherent glowing U with two clear seams. The backing socket exists in every state and does not count as a piece. At completed state gentle single mint contour, not a giant effect. Header \"U · SAFE RETREAT · 3 PIESE\".\nBOTTOM HALF: three larger cinematic frames in a thin horizontal strip illustrating the final right arm being found and inserted into a 2/3 U. Frame1 \"DESCOPERIRE\": a small solar hex at bottom and the standalone RIGHT ARM fragment rising in a vertical cyan scan light, not a generic diamond. Frame2 \"ALINIERE\": the SAME right arm moving horizontally left along a short arrow toward the empty right-arm socket of a complete left+bottom 2/3 U; it remains upright and preserves exact shape, faint single ghost pose for motion. Frame3 \"FIXARE · 3/3\": the right arm seated, tiny cyan pulse on the seam and two mechanical latch highlights. No rotation in deep 3D needed, only translation and small scale easing. Background map extremely subtle.\nSmall footer \"PIESE INDEPENDENTE · MISCARE 2D\". Do not imply automatic withdrawal, refund, victory or an action button. No other families, no rocks, Encrypted, unrelated objects, human characters, numbers other than the requested fractions. Make missing slots unmistakably empty, acquired pieces visibly solid. Attractive high-fidelity but achievable with separate SVG paths or prepainted 2D sprites.",
+      "file": "01-u-fragment.png",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-41c7ee06-fabf-472a-90d3-d1c9d10e7f9c.png"
+    },
+    {
+      "id": "k-fragment",
+      "prompt": "Create ONE detailed landscape STATIC game-art storyboard sheet for cipheX. Reference is STYLE only: dark navy, obsidian metallic housings, restrained luminous accents, crisp reusable 2.5D asset shapes, thin panel frames. New collectible: K / XKEY, a six-piece violet/lilac hexagonal keyring. EXACTLY SIX equal wedge-shaped arc segments form a hexagonal annulus around a hollow dark central keyhole opening; no central seventh collectible. Distinct seams, one segment per sector, same form/camera/scale throughout. Soft lilac luminous engraved circuit lines on installed pieces. Missing piece = dark EMPTY recess, not a pale solid piece.\nTOP TWO THIRDS: SEVEN state specimens in order, first row 0/6 1/6 2/6 3/6; second row 4/6 5/6 6/6 centered. EXACT number of solid lilac segments matches label, other slots visibly hollow gunmetal. Install in clockwise order beginning at upper-right sector: 0 none;1 first;2 firsttwo;3 firstthree;4 firstfour;5 firstfive leaving upper-left sector EMPTY;6 allsix. Each shows six total compartments with same outlines. At6/6 annulus completes with soft inner-lilac trace but central keyhole stays dark. Header \"K · XKEY · 6 PIESE\".\nBOTTOM THIRD: a strip of THREE static cinematic frames showing integration of missing sixth UPPER-LEFT wedge into a 5/6 ring. Labels \"DESCOPERIRE\", \"INDEXARE\", \"FIXARE · 6/6\". First: standalone lilac upper-left wedge rises above a tiny solar hex. Second: SAME wedge follows a short curved arc and rotates IN THE SCREEN PLANE a few degrees into the visible empty upper-left recess, thin arrow, exact same five other installed wedges. Third: all six wedges fitted and a fine inner ring tracing light clockwise once. It must feel like precise angular indexing, visually distinct from U's straight mechanical insertion. No full-object 3D spin. One modest lilac flare at seam.\nFooter \"ROTATIE IN PLAN · SASE SEGMENTE DISTINCTE\". No extra text, Encrypted, asteroids, rocks, padlock opening, victory or automatic decoding of X. A drawing of reusable layered assets and proposed movement, not an actual animation. Every state count is important; no random decorative seventh segment.",
+      "file": "02-k-fragment.png",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-a17eafd4-e89a-4eb6-93ad-6493316f20c4.png",
+      "correction": "Precise counting correction. Keep ALL artwork, frames, labels, proportions, colors and all other states unchanged. The specimen labelled5/6 in the MIDDLE of SECOND row currently has only FOUR violet installed pieces, because the LEFT VERTICAL sector is dark. Fill ONLY that LEFT VERTICAL sector with the same solid lilac circuit-engraved material as the others. Then it has FIVE installed pieces and ONLY the UPPER-LEFT diagonal sector is empty. Make the IDENTICAL fix in the ring in bottom-left DESCOPERIRE frame and the ring in bottom-middle INDEXARE frame: their LEFT VERTICAL sector must be installed lilac, leaving only UPPER-LEFT sector empty for the incoming sixth wedge. Do not change the4/6 specimen: that one must retain both left-vertical and upper-left slots empty.0/6,1/6,2/6,3/6,6/6 and final assembly remain unchanged. The correction affects exactly three rings, one sector in each."
+    },
+    {
+      "id": "x-fragment",
+      "prompt": "Create ONE detailed landscape STATIC game collectible storyboard sheet for cipheX. Reference supplies STYLE only: dark navy panels, beveled obsidian housings, restrained luminous accents and crisp reusable 2.5D asset illustrations. Subject X, made of EXACTLY FOUR GOLD/AMBER PIECES. Each piece is one tapered diagonal arm; together they form the letter X. Four independently fitted arms: upper-left X1, upper-right X2, lower-right X3, lower-left X4. Their tips meet around a tiny DARK central joint which is part of the socket, never a fifth collectible. Backing cradle has four empty diagonal channels. Installed arms solid amber metal with thin warm glowing engraved lines, empty channels hollow dark gunmetal with only subdued edge. No extra center jewel. Same camera, geometry and scale across states.\nTOP HALF has FIVE equally spaced states labelled \"0/4\", \"1/4\", \"2/4\", \"3/4\", \"4/4\". 0 all four slots hollow.1 only upper-left arm installed.2 upper-left plus upper-right installed, bottomtwo empty.3 upper-left upper-right lower-right installed, ONLY lower-left empty.4 all four installed making a complete golden X, with visible seams at the center. Counts exact. Header \"X · 4 PIESE\".\nBOTTOM HALF three larger cinematic frames of acquiring the missing lower-left arm from3/4 to4/4. Frame1 \"REVELARE\": one standalone golden lower-left blade rises over a tiny solar hex as a narrow vertical amber scanning line reveals its etched circuit motif. Frame2 \"CONVERGENTA\": SAME blade glides diagonally up-right toward its empty lower-left recess in a3/4 X, short diagonal movement arrow and one ghost position, the other three arms remain stationary. Frame3 \"INTEGRARE · 4/4\": all four fitted; a brief fine cross-shaped light sweep runs from the joint outward along the arms, with only a tiny gentle glow, no giant explosion or magical vortex. This feels like an optical circuit connecting, distinct from U mechanical latch and K circular indexing. All movement can be done by 2D translation, masks, lines and opacity.\nFooter \"PATRU BRATE · IMPULS DE LUMINA\". No victory text, decoded secret payload, win claim, numeric secrets, Encrypted, rocks, asteroids, human characters or unrelated elements. Completion of four pieces is collection progress only; no automatic victory. Precise beautiful achievable UI asset drawing, not video.",
+      "file": "03-x-fragment.png",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-ebe586b2-2e0d-43e9-8f6e-e402b2eb692a.png"
+    },
+    {
+      "id": "fragment-ui",
+      "prompt": "Create ONE polished landscape cipheX desktop game UI concept showing the FRAGMENT DISCOVERY ANIMATION FRAME ABOVE THE LARGE MAP. Image1 is approved board art reference; image2 defines the EXACT violet six-segment K keyring and its insertion animation. This is a static proposal of an implementable 2D interface, not video.\nLayout: clean restrained navy application screen. Slim top header wordmark \"cipheX\", three compact collection readouts \"U 2/3\", \"K 6/6\", \"X 3/4\" with mint U silhouette, violet six-sector ring, gold X silhouette respectively. Main content centered. Directly BELOW header and ABOVE board, a wide short landscape inset frame, approximately one quarter screen height, thin lilac border, opaque navy background. It occupies reserved layout space and does NOT cover or obscure the board. Inset title left \"FRAGMENT K GASIT\"; small close × upper right.\nInside inset show sequential last-piece integration as ONE temporal illustration: left a small standalone upper-left lilac wedge, center the exact K ring with FIVE installed violet segments and ONLY UPPER-LEFT recess empty, wedge approaching on a short dashed curved arrow; right a smaller complete six-piece ring with one soft pulse. Text beneath \"5/6 → 6/6\". Clear typography. Progress in header is already confirmed6/6; inset explains the just-confirmed transition. No 7th piece. One violet line from a highlighted board cell UP to the inset indicates discovery origin; line subtle and follows margin so not blocking gameplay.\nBELOW inset the LARGE board remains fully visible: seven contiguous equal hexagons in a honeycomb like image1, all same cyan owner, stars and planets, large inside shield6 labels, six shared unique center turrets and quiet perimeter sockets, pale-gold external boundary. Render board in 2D faux relief with fixed mildly oblique orthographic projection and simple painted side faces. No actual perspective horizon, no excessive glow, no war or attack ships. This seven-cell patch is an illustrative viewport of the board, not a claim about a new playable map.\nRight narrow inspector shows only \"SISTEM SELECTAT\", \"DEFENCE 6\", a simple \"FOCUS\" button. No Attack count, code strings, Encrypted, money, generic admin dashboard, asteroid or rocks. The artwork should look practical and close to approved map, not a cinematic 3D render. Essential message: miniature assembly film in its own frame above a visible map, with private U/K/X progress. No victory or decoded-secret claim.",
+      "file": "04-fragment-ui.png",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-373e3ba1-edf5-4dbf-8d33-ea7a650a7d61.png",
+      "correction": "Precisely edit ONLY the two small collectible icons in the TOP HEADER of Image1. Preserve all text, K icon, map, inset animation scene, inspector and layout unchanged. The icon beside \"U 2/3\" is currently incorrectly a little hex ring. Replace it with a miniature recognizable open-top U bracket from Image2's 2/3 state: left mint arm and mint bottom bridge installed, right arm dark empty. The small icon beside \"X 3/4\" must be a miniature X from Image3's 3/4 state: upper-left, upper-right and lower-right golden arms installed, lower-left dark empty. Keep both icons at the same small header size; don't add panels. K6/6 remains a complete violet six-segment ring. Reference2 and3 supply ONLY the correct icon identity; do not copy their storyboard layouts into Image1. No other changes."
+    }
+  ]
+}

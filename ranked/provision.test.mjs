@@ -20,7 +20,7 @@ test('only the first signed game deploys the implementation, with recovery',asyn
  assert.deepEqual(sent,steps);
  assert.throws(()=>deploymentArgs('another',{}));
 });
-test('new rooms sign the public layout, the exact stake and the maximum deployment allowance',()=>{
+test('new rooms sign the public layout, the exact stake and a gas estimate rather than a spending cap',()=>{
  for(let n=2;n<=8;n++)for(const rounds of [5,15,30,50]){
   const room=createRoom('owner',{humans:1,npcs:n-1,visibility:'private',version:1,seed:-1,rounds});
   assert.equal(room.config.version,7);
@@ -35,6 +35,8 @@ test('new rooms sign the public layout, the exact stake and the maximum deployme
   assert(terms.includes('Map seed '+room.config.seed+' /'));
   assert(terms.includes('Sponsor: '+lookup(room.config).stake+' cZAMAMock'));
   assert(terms.includes('990000000000000 wei'));
+  assert(terms.includes('actual gas is paid from the available sponsor balance'));
+  assert(!terms.includes('maximum 990000000000000'));
   for(let first=0;first<n;first++)for(let turn=0;turn<n*rounds;turn++){
    assert.equal(roundAt(first+turn,first,n,rounds),1+Math.floor(turn/n));
   }

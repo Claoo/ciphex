@@ -4,7 +4,7 @@ import {createRoom,present,update,settings,lookup,startMessage} from './rooms.mj
 import {boardFor} from './public/openings.mjs';
 import {layout} from './public/rules.mjs';
 import {generate,match} from './simulate.mjs';
-import {capacity} from '../arena/capacity.mjs';
+import {capacity,slots} from '../arena/capacity.mjs';
 
 const config={humans:3,npcs:2,rounds:15,visibility:'private'};
 test('private links are unique, revocable and single-seat',()=>{
@@ -77,7 +77,7 @@ test('every map and duration has a valid stake and an isolated reservation',()=>
   assert.equal(l.systems,m.cells.length);
   const entry={id:'a',config:c,rankedStake:l.stake,gasWei:'100'};
   const pool=capacity([entry],[]);
-  assert.equal(pool.free,4);assert.equal(pool.held,l.stake);
+  assert.equal(pool.free,slots-1);assert.equal(pool.held,l.stake);
   assert.equal(pool.fundedStake,0);
   const receipts=[{label:'a:shield',status:1,costWei:'1'}];
   assert.equal(capacity([entry],receipts).fundedStake,l.stake);

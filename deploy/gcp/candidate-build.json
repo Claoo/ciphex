@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "id": "build-candidate",
+      "name": "gcr.io/cloud-builders/docker",
+      "args": ["build", "--target", "app", "--tag", "${_IMAGE}", "."]
+    },
+    {
+      "id": "isolated-container-regression",
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "run", "--rm", "--network", "none", "--read-only",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
+        "--entrypoint", "node", "${_IMAGE}", "--test",
+        "public-files.test.mjs", "profiles.test.mjs", "checkout-flow.test.mjs",
+        "match-library.test.mjs", "finance.test.mjs", "guest.test.mjs",
+        "openings.test.mjs", "topology.test.mjs", "turn-history.test.mjs",
+        "adaptive-deployment.test.mjs", "../arena/capacity.test.mjs", "../arena/gas-policy.test.mjs"
+      ]
+    }
+  ],
+  "images": ["${_IMAGE}"],
+  "timeout": "1800s"
+}

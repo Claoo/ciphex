@@ -5,7 +5,7 @@ import {confirmedPayment,confirmedCheckoutPayment,gasPaymentTag,wrapPaymentData}
 import {createRoom,present} from './rooms.mjs';
 import {creationCallV8} from './provision.mjs';
 import {boardFor} from './public/openings.mjs';
-import {cap,gasBudget} from '../arena/capacity.mjs';
+import {capacity} from '../arena/capacity.mjs';
 
 const maker='0x0000000000000000000000000000000000000001';
 const sponsor='0x0000000000000000000000000000000000000002';
@@ -79,9 +79,10 @@ test('the backing payment is bound to the exact arena and backing amount',async(
  }
 });
 
-test('only an active paid link adds its reserved gas and completed links release no unused gas to other matches',()=>{
- const prepaid={id:room.id,prepaidGas:true,gasWei:'1234'};
- assert.equal(gasBudget([prepaid],[]),cap+1234n);
- assert.equal(gasBudget([{...prepaid,completed:true}],[{label:room.id+':create',costWei:'100'}]),cap+100n);
- assert.equal(gasBudget([{...prepaid,prepaidGas:false}],[]),cap);
+test('prepayment is counted only in the actual wallet balance, never added twice from the quote',()=>{
+ const prepaid={id:room.id,prepaidGas:true,gasWei:'1234',rankedStake:0};
+ assert.equal(capacity([prepaid],[],1234n).available,1234n);
+ assert.equal(capacity([{...prepaid,completed:true}],[{label:room.id+':create',costWei:'100'}],1134n).available,1134n);
+ assert.equal(capacity([{...prepaid,prepaidGas:false}],[],1234n).available,1234n);
+ assert.equal(capacity([prepaid],[],0n).available,0n);
 });

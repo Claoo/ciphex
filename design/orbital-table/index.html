@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ro">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>cipheX · Orbital Table / Studio preview</title><link rel="stylesheet" href="./orbital.css"></head>
+<body>
+<div class="reviewbar"><span><b>aeVea Studio × cipheX</b> / propunere executabilă 01</span><span>DATE DEMO · fără conectare la blockchain</span><a href="./analysis.md" target="_blank">Analiză & integrare ↗</a></div>
+<header class="topbar"><a class="brand" href="./index.html">⬡ ciphe<span>X</span></a><span class="divider"></span><div class="matchname"><b id="map-name">Octans</b><small>ORBITAL TABLE / ROUND 08 OF 30</small></div><div class="keyhud" id="keyhud"></div><span class="connection">● PREVIEW LOCAL</span></header>
+<main>
+ <div class="sectorhead"><div><span class="eyebrow">CONFIDENTIAL STRATEGY</span><h1>Your next move. <em>Their unknown.</em></h1></div><div class="turnbadge"><span class="pilot">01</span><div><b>Your command</b><small>Player 01 · Cyan fleet</small></div></div></div>
+ <div class="workbench">
+  <section class="map-panel" aria-label="Hartă tactică">
+   <div class="map-toolbar"><div class="map-picker"><label for="map-select">CONSTELLATION</label><select id="map-select" aria-label="Constelație"></select><span id="system-count"></span></div><div class="switches"><button id="flat" aria-pressed="false">2D Flat</button><button id="table" aria-pressed="true">3D Table</button><button id="motion" aria-pressed="false">Motion: Full</button></div></div>
+   <div class="viewport" id="viewport"><div class="space-grain"></div><div class="map-corner">TACTICAL ARRAY <span>08 / Σ</span></div><div id="board-wrap" class="board-wrap table"><svg id="board" role="group" aria-label="Harta Octans"></svg></div><div class="map-caption"><span class="live-dot"></span><span id="map-caption">Public ownership · encrypted strength</span></div><div class="zoom-controls"><button id="zoom-out" aria-label="Micșorează harta">−</button><button id="zoom-reset" aria-label="Resetează harta">100%</button><button id="zoom-in" aria-label="Mărește harta">+</button></div><div class="event-card" id="event-card" role="status" aria-live="polite" hidden></div></div>
+   <div class="telemetry"><span id="order-label">SYSTEMS STANDBY</span><ol id="pipeline"><li>01 <b>Encrypt</b></li><li>02 <b>Sepolia</b></li><li>03 <b>Resolve</b></li><li>04 <b>Confirmed</b></li></ol><span class="private-tag">◇ FHEVM</span></div>
+   <div class="map-footer"><div><i class="legend cyan"></i> Your fleet <i class="legend coral"></i> Rival fleets <i class="legend neutral"></i> Neutral <span>★ Capital · ◇ encrypted ATK</span></div><span>Drag to pan · click a system</span></div>
+  </section>
+  <aside class="command-panel">
+   <div class="panel-heading"><span class="eyebrow">SYSTEM INTELLIGENCE</span><span>↗</span></div><div class="selected-title"><h2 id="selected-name">F6</h2><span id="owner-tag" class="owner-tag">NEUTRAL</span></div>
+   <div class="system-portrait" id="system-portrait"></div><div id="system-info"></div>
+   <div class="command-tabs" role="group" aria-label="Tip comandă"><button data-command="attack" class="active">Attack</button><button data-command="transfer">Transfer</button><button data-command="reinforce">Reinforce</button></div>
+   <div class="order-detail" id="order-detail"></div><button class="primary" id="send-order">↗ Preview attack</button><p class="quiet">Comandă demonstrativă. Rezultatul este ales separat mai jos.</p>
+   <div class="small-actions"><button id="pass">Pass</button><button id="withdraw">Withdraw</button></div>
+   <div class="loghead"><span class="eyebrow">TACTICAL LOG</span><span>DEMO</span></div><ol class="log" id="log"><li><span>08:24</span><div>Secure channel established<small>Only your authorised view is visible.</small></div></li><li><span>08:22</span><div>Orbital array online<small>Select any system to inspect it.</small></div></li></ol>
+  </aside>
+ </div>
+ <section class="review-controls" aria-label="Scenarii facelift"><div><span class="eyebrow">MOTION STUDIES / CLICK TO PLAY</span><h2>Același cod. Fiecare stare.</h2><p>Rezultatele sunt simulate explicit. Click pe hartă pentru selecție și zoom.</p></div><div class="scenario-buttons"><button data-scene="capture"><span>01</span> Cucerire reușită</button><button data-scene="repel"><span>02</span> Atac respins</button><button data-scene="fragment"><span>03</span> Fragment descoperit</button><button data-scene="intro"><span>04</span> Început de meci</button><button data-scene="outro"><span>05</span> Final de meci</button></div><div class="review-options"><label>Fragment <select id="fragment-kind"><option value="1">XKey · 6 piese</option><option value="2">X · 4 piese</option><option value="0">Safe Retreat · 3 piese</option></select></label><button id="reset-demo">Resetează demonstrația</button><a href="./reference.html" target="_blank">Trailer & referințe locale ↗</a></div></section>
+</main>
+<dialog id="cinematic" aria-labelledby="cinema-title"><div class="cinema-shell"><div class="cinema-backdrop"></div><div class="cinema-top"><span class="brand">⬡ ciphe<span>X</span></span><span id="cinema-kicker">MATCH INITIALISATION</span><button id="close-cinema" aria-label="Închide secvența">✕</button></div><div id="cinema-art"></div><div class="cinema-copy"><span class="eyebrow" id="cinema-chapter">01 / THE ARRIVAL</span><h2 id="cinema-title">A galaxy of possibilities.</h2><p id="cinema-description">Your fleet is entering the constellation.</p></div><div class="cinema-bottom"><div><span class="eyebrow">LIVE STATUS · SIMULAT ÎN PREVIEW</span><b id="cinema-status">Creating the arena…</b><p id="cinema-help">Secvența continuă până când pregătirea este confirmată.</p></div><button id="cinema-ready" class="primary">Simulează: joc pregătit</button></div><div class="cinema-progress"><i></i></div></div></dialog>
+<script type="module" src="./preview.mjs"></script>
+</body></html>

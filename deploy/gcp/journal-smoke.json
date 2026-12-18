@@ -1,0 +1,9 @@
+{
+ "steps":[
+  {"id":"prepare-disposable-journal","name":"gcr.io/cloud-builders/docker","entrypoint":"sh","args":["-c","mkdir -p /workspace/journal-state && chmod 0777 /workspace/journal-state"]},
+  {"id":"old-creates-pending-journal","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","-v","/workspace:/probe:ro","-v","/workspace/journal-state:/journal-state","--entrypoint","node","${_OLD_IMAGE}","/probe/release-journal-probe.mjs","old-before"]},
+  {"id":"candidate-recovers-old-creates-new","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","-v","/workspace:/probe:ro","-v","/workspace/journal-state:/journal-state","--entrypoint","node","${_IMAGE}","/probe/release-journal-probe.mjs","candidate"]},
+  {"id":"old-recovers-candidate-journal","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","--tmpfs","/tmp:rw,noexec,nosuid,size=64m","-v","/workspace:/probe:ro","-v","/workspace/journal-state:/journal-state","--entrypoint","node","${_OLD_IMAGE}","/probe/release-journal-probe.mjs","old-after"]}
+ ],
+ "timeout":"900s"
+}

@@ -1,0 +1,6 @@
+# Optional release overlay; an explicit reviewed admin address is required.
+# This file is preparation only. It has not been installed on the production VM.
+services:
+  app:
+    environment:
+      CIPHEX_MAINTAINERS: ${CIPHEX_MAINTAINERS:?Set the verified admin wallet address}

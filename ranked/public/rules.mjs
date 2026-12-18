@@ -20,6 +20,26 @@ export function defence(m,owners,i){
  const ok=m.links[i].map(j=>j<0||owners[j]===owners[i]);
  return ok.filter((v,k)=>v&&ok[(k+5)%6]).length;
 }
+export function linkedSystems(m,owners,seat){
+ const home=m.homes?.[seat];
+ if(!Number.isInteger(seat)||seat<0||seat>=m.n||!Number.isInteger(home)||home<0||owners[home]!==seat)return new Set();
+ const linked=new Set([home]),queue=[home];
+ for(let head=0;head<queue.length;head++){
+  for(const next of m.links[queue[head]]){
+   if(next>=0&&owners[next]===seat&&!linked.has(next)){
+    linked.add(next);queue.push(next);
+   }
+  }
+ }
+ return linked;
+}
+export function borderSides(m,i){
+ const links=m.links?.[i];
+ if(!links)return [];
+ const sides=[];
+ for(let k=0;k<links.length;k++)if(links[k]<0)sides.push(k);
+ return sides;
+}
 export function label(m,o,i){return [o[i]===m.n?0:o[i]+1,m.labels[i],defence(m,o,i)].join('-')}
 export function turnHistory(frames,seat){
  const current=frames.at(-1);
@@ -53,6 +73,7 @@ export function validate(m,owners,seat,view,order){
  if(kind===0||kind===4)return {kind,target:0,parts:[],amount:0};
  if(!Number.isInteger(target)||target<0||target>=owners.length||!Array.isArray(parts)||parts.length>6||
  (kind===1)===(owners[target]===seat))throw Error('Invalid target');
+ if(m.linkedSupply&&kind===3&&!linkedSystems(m,owners,seat).has(target))throw Error('Reinforce requires Link to Capital');
  const seen=new Set(),turn=m.links[target];
  let amount=0;
  const checked=parts.map(([src,value])=>{
@@ -77,7 +98,8 @@ export function decide(m,owners,seat,view){
   const best=candidates.sort((a,b)=>b.score-a.score||a.target-b.target)[0];
   return {order:validate(m,owners,seat,view,{kind:1,...best}),reason:'Targeted '+m.labels[best.target]+' based on Defence '+best.d+' and support from nearby systems.'};
  }
- const weak=owners.flatMap((o,i)=>o===seat&&view.balances[i]<10&&m.links[i].some(j=>j>=0&&owners[j]!==seat)?[i]:[]);
+ const linked=m.linkedSupply?linkedSystems(m,owners,seat):null;
+ const weak=owners.flatMap((o,i)=>o===seat&&(!linked||linked.has(i))&&view.balances[i]<10&&m.links[i].some(j=>j>=0&&owners[j]!==seat)?[i]:[]);
  if(weak.length&&view.reserve>0){
   const target=weak.sort((a,b)=>view.balances[a]-view.balances[b])[0];
   return {order:validate(m,owners,seat,view,{kind:3,target,parts:[[255,Math.min(10-view.balances[target],view.reserve)]]}),reason:'Reinforces the frontier for the next attack.'};

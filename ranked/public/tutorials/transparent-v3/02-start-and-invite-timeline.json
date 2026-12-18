@@ -1,0 +1,153 @@
+{
+  "id": "02-start-and-invite",
+  "title": "Choose your match. Bring your players.",
+  "label": "GETTING STARTED \u00b7 ADAPTIVE RULESET",
+  "scenes": [
+    {
+      "title": "CHOOSE YOUR\nPACE.",
+      "kicker": "01 / MATCH LENGTH",
+      "board": "octans-0",
+      "diagram": "modes",
+      "lines": [
+        "Blitz \u00b7 Standard \u00b7 Campaign",
+        "Round limits depend on seat count."
+      ],
+      "text": "Start with the size of your table: two to eight seats. The adaptive ruleset offers Blitz, Standard, and Campaign. These are round limits, not promises about minutes. Larger tables use different limits. For a first game, choose a small Blitz match.",
+      "start": 5.5,
+      "duration": 16.25,
+      "speech": 14.928,
+      "audio": "audio/02-start-and-invite/01.wav"
+    },
+    {
+      "title": "BUILD YOUR\nTABLE.",
+      "kicker": "02 / PARTICIPANTS",
+      "board": "gemini-0",
+      "diagram": "seats",
+      "lines": [
+        "Wallet players \u00b7 browser guests \u00b7 NPCs",
+        "Check who funds each place."
+      ],
+      "text": "A match can combine wallet players, browser guests, and computer opponents where the lobby supports them. Decide who is playing, how the game is funded, and whether the lobby is public or private. The local contract simulator currently provides one human seat and computer opponents.",
+      "start": 21.75,
+      "duration": 17.125,
+      "speech": 15.792,
+      "audio": "audio/02-start-and-invite/02.wav"
+    },
+    {
+      "title": "CHECK THE COST.\nTHEN CONFIRM.",
+      "kicker": "03 / CHECKOUT",
+      "board": "gemini-0-player",
+      "diagram": "checkout",
+      "lines": [
+        "Review funding and the quoted amount.",
+        "Wait for the confirmed payment."
+      ],
+      "text": "Review the quote before confirming payment. In the local simulator, credits are fictitious and the local signer pays the contracts. In a wallet game, authorize the requested wallet operation yourself. An automatic transition to checkout does not mean the wallet signs without your approval. Allowances and funding mode can affect the steps.",
+      "start": 38.875,
+      "duration": 20.625,
+      "speech": 19.32,
+      "audio": "audio/02-start-and-invite/03.wav"
+    },
+    {
+      "title": "AN INVITATION\nIS A SEAT.",
+      "kicker": "04 / INVITE YOUR PLAYERS",
+      "board": "gemini-0",
+      "diagram": "invite",
+      "lines": [
+        "Create lobby \u2192 choose the seat",
+        "Copy invitation \u2192 send privately \u2192 join"
+      ],
+      "text": "In the Ranked lobby, use Copy invitation for the intended seat and send that link privately to its player. The recipient opens it and follows the joining steps. A browser guest uses the guest flow; a wallet player connects the intended account. Check that the right player has actually joined before starting.",
+      "start": 59.5,
+      "duration": 18.25,
+      "speech": 16.92,
+      "audio": "audio/02-start-and-invite/04.wav"
+    },
+    {
+      "title": "PUBLIC OR\nPRIVATE?",
+      "kicker": "05 / FIND A MATCH",
+      "board": "octans-0",
+      "diagram": "visibility",
+      "lines": [
+        "Public: eligible open seats can be listed.",
+        "Private: share the intended invitation."
+      ],
+      "text": "A public lobby can offer eligible open seats to other players. A private lobby uses invitations. Availability can change while someone else joins. A listed game is not a guarantee of a free seat. Resume your existing match rather than creating a second lobby by accident.",
+      "start": 77.75,
+      "duration": 17.5,
+      "speech": 16.176,
+      "audio": "audio/02-start-and-invite/05.wav"
+    },
+    {
+      "title": "ONE TURN.\nONE CLEAR PLAN.",
+      "kicker": "06 / YOUR FIRST COMMAND",
+      "board": "gemini-2",
+      "move": 2,
+      "lines": [
+        "Select \u2192 choose order \u2192 choose forces",
+        "Confirm \u2192 wait for the result"
+      ],
+      "text": "Once the game is ready, find your capital and wait for your turn. Select a target, choose the order, then adjust the contributing troops. Review before confirming. The command animation is feedback; the confirmed game state decides what happened. Keep enemy strength unknown instead of treating a missing number as zero.",
+      "start": 95.25,
+      "duration": 19.208333333333332,
+      "speech": 17.88,
+      "audio": "audio/02-start-and-invite/06.wav"
+    },
+    {
+      "title": "WATCH IT BACK.\nLEARN THE TURN.",
+      "kicker": "07 / WATCH REPLAY",
+      "board": "gemini-19",
+      "diagram": "replay",
+      "lines": [
+        "Start at the opening position.",
+        "Play up to 10\u00d7; change view and filters."
+      ],
+      "text": "After completion, open Watch replay. Start from the opening position and play through the first move. Speed up to ten times, change perspective, and toggle the information you want to study. Neutral troops and hidden fragments are available only in an authorized observer view. Replay helps you understand the choices, not just the result.",
+      "start": 114.458333,
+      "duration": 20.333333333333332,
+      "speech": 19.008,
+      "audio": "audio/02-start-and-invite/07.wav"
+    }
+  ],
+  "duration": 134.79166666666666,
+  "voice": "en-US-AndrewNeural",
+  "rate": "+2%",
+  "status": "local review cut",
+  "chapters": [
+    {
+      "title": "INTRO \u00b7 cipheX",
+      "start": 0
+    },
+    {
+      "title": "01 / MATCH LENGTH",
+      "start": 5.5
+    },
+    {
+      "title": "02 / PARTICIPANTS",
+      "start": 21.75
+    },
+    {
+      "title": "03 / CHECKOUT",
+      "start": 38.875
+    },
+    {
+      "title": "04 / INVITE YOUR PLAYERS",
+      "start": 59.5
+    },
+    {
+      "title": "05 / FIND A MATCH",
+      "start": 77.75
+    },
+    {
+      "title": "06 / YOUR FIRST COMMAND",
+      "start": 95.25
+    },
+    {
+      "title": "07 / WATCH REPLAY",
+      "start": 114.458333
+    }
+  ],
+  "introDuration": 5.5,
+  "edition": "transparent-v3",
+  "frameCount": 3235
+}

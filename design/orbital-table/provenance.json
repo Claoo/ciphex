@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "status": "proposal-not-user-approved",
+  "references": [
+    {
+      "source": "C:\\Users\\stirb\\.gemini\\antigravity\\brain\\0e5bba3d-9cec-497c-9ba1-a11a01a24f0a\\facelift_concept_proposal.md",
+      "archived": "references/facelift_concept_proposal.md",
+      "sha256": "5A0407567E2A87A88ECEED1A59A74F6BFFB325D0533AE1E7E2995A07AC68B0B3"
+    },
+    {
+      "source": "C:\\Users\\stirb\\.gemini\\antigravity\\brain\\0e5bba3d-9cec-497c-9ba1-a11a01a24f0a\\facelift_implementation_plan.md",
+      "archived": "references/facelift_implementation_plan.md",
+      "sha256": "80045D704706C1C9A3624C753E15DAC1B6870D9A97B08B007A2E45F01A9E6231"
+    },
+    {
+      "source": "C:\\Users\\stirb\\.gemini\\antigravity\\brain\\0e5bba3d-9cec-497c-9ba1-a11a01a24f0a\\v9_facelift_master_plan.md",
+      "archived": "references/v9_facelift_master_plan.md",
+      "sha256": "1687BD5EC80F0D28924065811837B076F1D4DCAEBE60E019FA6F6C52F205137F"
+    },
+    {
+      "source": "C:\\Users\\stirb\\.gemini\\antigravity\\brain\\0e5bba3d-9cec-497c-9ba1-a11a01a24f0a\\ciphex_ui_mockup_v2_1797531968860.jpg",
+      "archived": "references/ciphex_ui_mockup_v2_1797531968860.jpg",
+      "sha256": "E8D768261558E8528B50367AE00DB559656ED73154D6E8FB88EA07BEE5404490"
+    },
+    {
+      "source": "C:\\Users\\stirb\\.gemini\\antigravity\\brain\\0e5bba3d-9cec-497c-9ba1-a11a01a24f0a\\ciphex_solar_system_invasion_ui_1797533291482.jpg",
+      "archived": "references/ciphex_solar_system_invasion_ui_1797533291482.jpg",
+      "sha256": "2DC13EB79F11998BAA61597AD4FEE5766A6CB7850AEC6557F41FC7BF8E132FCE"
+    },
+    {
+      "source": "C:\\Users\\stirb\\.gemini\\antigravity\\brain\\0e5bba3d-9cec-497c-9ba1-a11a01a24f0a\\ciphex_fragment_discovery_ui_1797533299733.jpg",
+      "archived": "references/ciphex_fragment_discovery_ui_1797533299733.jpg",
+      "sha256": "93C6EF9B94A2AD7B869D2166D463D7AAC6298123BEED3FFA7F2C6F1D044ECD1F"
+    },
+    {
+      "source": "C:\\Users\\stirb\\.gemini\\antigravity\\brain\\0e5bba3d-9cec-497c-9ba1-a11a01a24f0a\\ciphex_wait_turn_history_scrubber_v2_1797531968186.jpg",
+      "archived": "references/ciphex_wait_turn_history_scrubber_v2_1797531968186.jpg",
+      "sha256": "2A695F5DB084CE8438C28D76AF89D2542EBA3730FFAFF18B63A0625552866A1B"
+    }
+  ],
+  "media": [
+    {
+      "source": "E:\\Projects\\ciphex\\videos\\tutorials\\commercial\\art-capital.jpg",
+      "sha256": "9E6EB8F150231B3FF8498D0E9561E4AFA3F1345626DCB67B86E3A8AD144CFDBE",
+      "bytes": 813356
+    },
+    {
+      "source": "E:\\Projects\\ciphex\\videos\\tutorials\\commercial\\art-fhe.jpg",
+      "sha256": "B081854481408F6418A7C43E595186413EFDCD1C360D91A72268E279E18CD008",
+      "bytes": 733288
+    },
+    {
+      "source": "E:\\Projects\\ciphex\\videos\\tutorials\\commercial\\art-battle.jpg",
+      "sha256": "E5B5A22C5517E66E55824BAD3F02306B70141BCD5BD9B9ACFF7768199B9374C6",
+      "bytes": 804521
+    }
+  ]
+}

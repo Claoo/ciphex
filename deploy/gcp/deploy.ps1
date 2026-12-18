@@ -27,12 +27,17 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$Organizers,
 
+  [ValidatePattern('^$|^0x[0-9a-fA-F]{40}(,0x[0-9a-fA-F]{40})*$')]
+  [string]$Maintainers = '',
+
   [string]$Backing = '0x9216F67a276B4bf1D883C4Ec24095C2bc53C2ef4',
   [string]$Wrapper = '0xf2D628d2598aF4eAF94CB76a437Ff86CA78FfbFB',
   [string]$LinkCredits = '',
   [string]$FactoryV8 = '',
   [string]$CheckoutV8 = '',
-  [string]$MaxGasEth = '0.005',
+  [string]$FactoryV9 = '',
+  # Deprecated compatibility argument: Ranked gas uses the sponsor's actual balance.
+  [string]$MaxGasEth = '',
   [string]$SoloRpc = 'https://ethereum-sepolia-rpc.publicnode.com',
 
   [string]$Region = 'us-central1',
@@ -130,8 +135,9 @@ try {
     "CIPHEX_LINK_CREDITS=$LinkCredits"
     "CIPHEX_FACTORY_V8=$FactoryV8"
     "CIPHEX_CHECKOUT_V8=$CheckoutV8"
+    "CIPHEX_FACTORY_V9=$FactoryV9"
     "CIPHEX_ORGANIZERS=$Organizers"
-    "CIPHEX_MAX_GAS_ETH=$MaxGasEth"
+    "CIPHEX_MAINTAINERS=$Maintainers"
     "SOLO_RPC=$SoloRpc"
     "CIPHEX_KEEPER_FILE=/run/ciphex/keeper"
     "CIPHEX_KEEPER_SECRET=ciphex-keeper-key"
@@ -205,3 +211,5 @@ Write-Host "`nDeployment complete! Next step (for fresh Ranked v7 + LinkCredits 
 Write-Host "  .\deploy\gcp\provision-v7.ps1 -ProjectId $ProjectId"
 Write-Host "Or to provision Ranked v8 (GameFactoryV8 + MatchCheckoutV8) on top of v7:" -ForegroundColor Cyan
 Write-Host "  .\deploy\gcp\provision-v8.ps1 -ProjectId $ProjectId"
+Write-Host "Or to provision Ranked v9 (RankArenaV9 + GameFactoryV9) on top of v8:" -ForegroundColor Cyan
+Write-Host "  .\deploy\gcp\provision-v9.ps1 -ProjectId $ProjectId"

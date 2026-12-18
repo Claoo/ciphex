@@ -1,0 +1,22 @@
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+const root=new URL('../',import.meta.url),old=new URL('artifacts/optimization-bench-20261218/',root),out=new URL('artifacts/backend-implementation/hardhat/',root);
+const read=async p=>(await readFile(new URL(p,old),'utf8')).replaceAll('\r\n','\n');
+const write=async(p,s)=>{await mkdir(new URL('./',new URL(p,out)),{recursive:true});await writeFile(new URL(p,out),s)};
+await write('contracts/BoardHarnessV9.sol',await read('contracts/BoardHarnessV9.sol'));
+await write('contracts/BoardHarnessCatalog.sol',(await read('contracts/BoardHarnessCatalog.sol')).replaceAll('RankBoardCatalog','RankBoardV9Adaptive'));
+await write('contracts/CombatHarnessV9.sol',await read('contracts/CombatHarnessV9.sol'));
+let combat=(await read('contracts/CombatHarnessOptimized.sol')).replaceAll('RankBoardV9','RankBoardV9Adaptive').replaceAll('RankCombatOptimized','RankCombatV9Adaptive');
+// Test-only fixture: initialize a valid map, then inject arbitrary home positions for combat scenarios.
+combat=combat.replace('coords,homes,15);','coords,hex"0414",15);\n   b.homes=homes;');
+await write('contracts/CombatHarnessOptimized.sol',combat);
+let test=await read('test/Benchmark.cjs');
+test=test.replaceAll("['V9','Catalog','Linear']","['V9','Catalog']").replaceAll("['Catalog','Linear']","['Catalog']");
+test=test.replace("Catalog:await deploy('RankBoardCatalog',{TopologyCatalog:cat.target}),Linear:await deploy('RankBoardLinear')","Catalog:await deploy('RankBoardV9Adaptive',{TopologyCatalog:cat.target})");
+test=test.replaceAll("{['RankBoard'+v]:libs[v].target}","{[v==='V9'?'RankBoardV9':'RankBoardV9Adaptive']:libs[v].target}");
+test=test.replaceAll('RankBoardCatalog:libs.Catalog.target','RankBoardV9Adaptive:libs.Catalog.target');
+test=test.replaceAll("['V9','Balanced','Optimized']","['V9','Optimized']");
+test=test.replace("const libs={};for(const v of ['V9','Optimized'])libs[v]=await deploy('RankCombat'+v,{RankBoardV9:boardLib.target,RankSecretsV9:secretsLib.target});",`const cat=await deploy('TopologyCatalog'),adaptiveBoard=await deploy('RankBoardV9Adaptive',{TopologyCatalog:cat.target});
+  const libs={V9:await deploy('RankCombatV9',{RankBoardV9:boardLib.target,RankSecretsV9:secretsLib.target}),Optimized:await deploy('RankCombatV9Adaptive',{RankBoardV9Adaptive:adaptiveBoard.target,RankSecretsV9:secretsLib.target})};`);
+test=test.replace("{RankBoardV9:boardLib.target,['RankCombat'+v]:libs[v].target}","v==='V9'?{RankBoardV9:boardLib.target,RankCombatV9:libs.V9.target}:{RankBoardV9Adaptive:adaptiveBoard.target,RankCombatV9Adaptive:libs.Optimized.target}");
+test=test.replace('; linear ${row.gas.Linear}','');
+await write('test/AdaptiveBenchmark.cjs',test);

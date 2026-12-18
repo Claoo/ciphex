@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "assets": {
+    "asset:turret": {
+      "parts": ["part:turret/base","part:turret/head","part:turret/barrel","part:turret/emitter"],
+      "pivot": [0,0], "muzzle": [28,-12], "scale": 0.72,
+      "headPath": "M-12,-9 L0,-16 L17,-12 L21,-3 L10,5 L-9,3 Z",
+      "barrelPath": "M9,-12 L31,-12 L34,-9 L31,-6 L9,-6 Z M8,-4 L29,-4 L32,-1 L29,2 L8,2 Z"
+    },
+    "asset:fragment/U": {
+      "parts": ["part:fragment/U/left","part:fragment/U/base","part:fragment/U/right"],
+      "paths": ["M35,21 L53,21 L59,28 L59,97 L50,113 L34,99 L29,91 L29,28 Z", "M51,116 L62,102 Q90,119 118,102 L129,116 L113,134 L67,134 Z", "M127,21 L145,21 L151,28 L151,91 L146,99 L130,113 L121,97 L121,28 Z"],
+      "slots": [0,1,2], "bits": [10,11,12]
+    },
+    "asset:shield": {"opacity": 0.13},
+    "asset:boundary": {"color": "#dcbf79"},
+    "asset:attacker": {"path": "M24,0 L-8,-7 L-17,-18 L-20,-17 L-16,-4 L-23,0 L-16,4 L-20,17 L-17,18 L-8,7 Z"},
+    "asset:interceptor": {"path": "M18,0 L-9,-13 L-5,-3 L-15,0 L-5,3 L-9,13 Z"},
+    "asset:cell": {"extrusion": 15},
+    "asset:system": {"starRadius": 17}
+  }
+}

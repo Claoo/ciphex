@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-18",
+  "tool": "Built-in image_gen.imagegen",
+  "transparent_background": true,
+  "notes": "Raw generated PNGs copied without pixel editing. Illustrative textures and scale; not observational imagery. Player colours are applied at runtime, separately.",
+  "assets": [
+    {
+      "id": "solar-g",
+      "name": "Stea solară · G",
+      "subject": "A Sun-like G-type main sequence star, warm ivory photosphere with restrained golden limb, intricate fine convection granulation and a few small dark sunspots, small delicate prominences. Disk diameter 52% of canvas.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. A Sun-like G-type main sequence star, warm ivory photosphere with restrained golden limb, intricate fine convection granulation and a few small dark sunspots, small delicate prominences. Disk diameter 52% of canvas.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-a207a644-a5da-4181-a457-c6649756f59e.png",
+      "file": "solar-g.png"
+    },
+    {
+      "id": "orange-k",
+      "name": "Pitică portocalie · K",
+      "subject": "A K-type orange main sequence dwarf star, warm amber orange photosphere with subtle small convection cells and a few dark spots, quiet compact atmosphere. Disk diameter 46% of canvas.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. A K-type orange main sequence dwarf star, warm amber orange photosphere with subtle small convection cells and a few dark spots, quiet compact atmosphere. Disk diameter 46% of canvas.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-d5ed8e25-450a-4856-8445-75b32b2c5b02.png",
+      "file": "orange-k.png"
+    },
+    {
+      "id": "red-m",
+      "name": "Pitică roșie · M",
+      "subject": "An M-type red dwarf star, deep warm orange-red photosphere, distinct dark starspot group and one small asymmetric prominence, not lava or rocky surface. Disk diameter 39% of canvas.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. An M-type red dwarf star, deep warm orange-red photosphere, distinct dark starspot group and one small asymmetric prominence, not lava or rocky surface. Disk diameter 39% of canvas.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-4b364e41-876e-4c3d-8295-6f47d94d127d.png",
+      "file": "red-m.png"
+    },
+    {
+      "id": "white-a",
+      "name": "Stea albă · A",
+      "subject": "An A-type main sequence star, luminous pearl white photosphere, subtle smooth surface brightness variation and restrained ivory-white edge, no solar flares or orange lava texture. Disk diameter 56% of canvas.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. An A-type main sequence star, luminous pearl white photosphere, subtle smooth surface brightness variation and restrained ivory-white edge, no solar flares or orange lava texture. Disk diameter 56% of canvas.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-6cc22ae2-e9ec-475a-bbfb-2ab6a2318c41.png",
+      "file": "white-a.png"
+    },
+    {
+      "id": "blue-b",
+      "name": "Stea alb-albastră · B",
+      "subject": "A hot B-type main sequence star, very pale icy blue-white photosphere with a thin pale blue atmosphere, smooth luminous surface with subtle broad brightness texture, not saturated cyan, no orange solar flares. Disk diameter 62% of canvas.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. A hot B-type main sequence star, very pale icy blue-white photosphere with a thin pale blue atmosphere, smooth luminous surface with subtle broad brightness texture, not saturated cyan, no orange solar flares. Disk diameter 62% of canvas.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-0bc247a6-dec1-437f-90f0-df9d369967ba.png",
+      "file": "blue-b.png"
+    },
+    {
+      "id": "red-giant",
+      "name": "Gigantă roșie",
+      "subject": "A red giant star, large soft warm orange-red photosphere with large irregular convection cells and diffuse extended outer atmosphere. Distinct from a small red dwarf. Disk diameter 69% of canvas.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. A red giant star, large soft warm orange-red photosphere with large irregular convection cells and diffuse extended outer atmosphere. Distinct from a small red dwarf. Disk diameter 69% of canvas.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-cc17a0ad-4939-4eb8-9ef7-becf122908c7.png",
+      "file": "red-giant.png"
+    },
+    {
+      "id": "white-dwarf",
+      "name": "Pitică albă",
+      "subject": "A compact isolated hot white dwarf stellar remnant, small brilliant blue-white smooth sphere, tight thin halo and subtly shaded limb, no accretion disk, no companion, no jets, no orange solar surface. Disk diameter 28% of canvas.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. A compact isolated hot white dwarf stellar remnant, small brilliant blue-white smooth sphere, tight thin halo and subtly shaded limb, no accretion disk, no companion, no jets, no orange solar surface. Disk diameter 28% of canvas.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-10cb742e-0a09-4037-b5e0-d2fad101dc5b.png",
+      "file": "white-dwarf.png"
+    },
+    {
+      "id": "pulsar",
+      "name": "Pulsar",
+      "subject": "A stylized scientific illustration of an isolated neutron star pulsar CORE ONLY, tiny dense blue-white glowing smooth sphere with a very faint close magnetospheric curved filament, no accretion disk, no companion. Disk diameter 22% of canvas. Do NOT draw beams or jets: these will be independent animated SVG overlays in the game.",
+      "prompt": "Use case: scientific-educational. Asset type: transparent 2D star sprite for a detailed sci-fi hex board web game. Generate ONE isolated star centered exactly at the middle of a square canvas. Artist visualization, not a literal astronomical photograph. Luminous but preserve visible surface detail at small icon scale. True transparent RGBA background including the soft fading halo, no black backdrop, no starfield, no text, no labels, no hexagon, no pedestal, no rings, no lens streaks, no hard crop, no watermark. All visible elements fit with at least 8% transparent margin. The sphere is self-luminous, no external spotlight or cast shadow. Restrained soft halo. A stylized scientific illustration of an isolated neutron star pulsar CORE ONLY, tiny dense blue-white glowing smooth sphere with a very faint close magnetospheric curved filament, no accretion disk, no companion. Disk diameter 22% of canvas. Do NOT draw beams or jets: these will be independent animated SVG overlays in the game.",
+      "source": "C:\\Users\\stirb\\.codex\\generated_images\\01a285d2-3558-7190-8df4-ae1c64c5d183\\exec-ad4015b0-46cb-4620-af20-331fe02d8add.png",
+      "file": "pulsar.png"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {layout} from './public/rules.mjs';
 import {capitalOrder,economyFor,fundingFor,isOpening,openingReserve,playerFunded} from './public/openings.mjs';
+import {ADAPTIVE,validateProfile} from './public/profiles.mjs';
 
 export const random=()=>randomBytes(24).toString('base64url');
 export const allowedRounds=[5,15,30,50];
@@ -14,10 +15,11 @@ export function guestSeatsOf(config){
  }
  return config.guest?[0]:[];
 }
-export function settings({humans,npcs,rounds,visibility,funding='sponsor',guest=false,guests=0}){
+export function settings({humans,npcs,rounds,visibility,funding='sponsor',guest=false,guests=0,rulesetId,mode}){
  check([humans,npcs].every(v=>Number.isInteger(v)&&v>=0));
  const n=humans+npcs;
- check(n>=2&&n<=8&&allowedRounds.includes(rounds)&&['public','private'].includes(visibility),'Invalid match settings');
+ check(n>=2&&n<=8&&['public','private'].includes(visibility),'Invalid match settings');
+ validateProfile({humans,npcs,rounds,version:9,rulesetId,mode});
  check(Number.isInteger(guests)&&guests>=0,'Invalid match settings');
  const guestCount=guests||(guest?1:0);
  const isGuest=Boolean(guest||guestCount>0);
@@ -25,15 +27,18 @@ export function settings({humans,npcs,rounds,visibility,funding='sponsor',guest=
  check(typeof guest==='boolean'&&(!isGuest||guestCount>=1&&guestCount<=humans&&funding!=='players'),'Guest links require one or more sponsored or maker-funded human seats.');
  let guestMask=0;
  for(let i=humans-guestCount;i<humans;i++)if(isGuest)guestMask|=(1<<i);
- return {humans,npcs,rounds,visibility,funding,...(isGuest&&{guest:true}),...(guestCount>1||isGuest&&humans>1?{guests:guestCount,guestMask}:{})};
+ return {humans,npcs,rounds,visibility,funding,...(rulesetId&&{rulesetId}),...(rulesetId===ADAPTIVE&&{mode}),...(isGuest&&{guest:true}),...(guestCount>1||isGuest&&humans>1?{guests:guestCount,guestMask}:{})};
 }
 export function lookup(c){
  const m=layout(c.humans+c.npcs);
  return {name:m.name,n:m.n,systems:m.cells.length,...economyFor(c),...fundingFor(c)};
 }
-export function createRoom(address,input,sponsor){
+export function createRoom(address,input,sponsor,opts={}){
  const terms=settings(input);
- const config={...terms,version:7,seed:randomBytes(4).readUInt32BE()},id='ranked-'+randomBytes(12).toString('hex');
+ const version=typeof opts==='number'?opts:(opts?.version??7);
+ check(!terms.rulesetId||version===9,'Ruleset requires version 9');
+ check(terms.rulesetId!==ADAPTIVE||opts?.rulesetId===ADAPTIVE,'Adaptive deployment is not enabled');
+ const config={...terms,version,seed:randomBytes(4).readUInt32BE()},id='ranked-'+randomBytes(12).toString('hex');
  const guestList=guestSeatsOf(config);
  check(!guestList.length||sponsor,'The Sepolia sponsor is unavailable.');
  check(config.funding!=='maker'||address!==sponsor,'Play by Link requires a separate Game Maker wallet.');
@@ -116,28 +121,37 @@ export function startMessage(r,wei,nonce){
  const {name,stake,territory,prize,fee,prizePool,perPlayer,sponsored}=lookup(r.config);
  const ownFunds=playerFunded(r.config);
  const guests=guestSeatsOf(r.config).length;
+ const v9=r.config.version>=9;
  const ranked=r.config.version>=4
-  ?['Ranked v'+r.config.version+(ownFunds?' / player-funded entry':r.config.version===7&&r.config.funding==='maker'?(' / maker-funded'+(guests>1?' guests':guests===1?' guest':'')):' / sponsored payouts')+' / neutrals start with 0–2 troops',
-    ...(r.config.version>=5?['Win by decoding X and completing the Safe Retreat Code.',
-      'A newly found duplicate XKey fragment fills one missing Safe Retreat Code piece.']:[]),
+  ?['Ranked v'+r.config.version+(ownFunds?' / player-funded entry':r.config.version>=7&&r.config.funding==='maker'?(' / maker-funded'+(guests>1?' guests':guests===1?' guest':'')):' / sponsored payouts')+' / neutrals start with 0–2 troops',
+    ...(v9?[
+      'Win by decoding X and collecting physical Safe Retreat Code pieces U1–U3 (no K→U conversion).',
+      'Link to Capital is required to reinforce or protect territory. Capital + Fleet Reserve defends your capital.',
+    ]:r.config.version>=5?[
+      'Win by decoding X and completing the Safe Retreat Code.',
+      'A newly found duplicate XKey fragment fills one missing Safe Retreat Code piece.',
+    ]:[]),
     'Per seat: '+territory+' position / '+prize+' prize / '+fee+' game fee in cZAMAMock',
-    'Prize pool: '+prizePool+' cZAMAMock. Human winner receives the full pool.',
-    (ownFunds?'NPC win or no winner: each human gets their own prize contribution back.':'NPC win or no winner: prize contributions return to the sponsor.'),
+    v9?'Prize pool: '+prizePool+' cZAMAMock. Winner Takes Full Prize Pool + Unclaimed/Neutral Loot.':
+     'Prize pool: '+prizePool+' cZAMAMock. Human winner receives the full pool.',
+    v9?'NPC win or no winner: no player prize refunds; remaining pool returns to the sponsor.':
+     (ownFunds?'NPC win or no winner: each human gets their own prize contribution back.':'NPC win or no winner: prize contributions return to the sponsor.'),
     guests?(guests>1?(guests+' browser guests via '+(r.config.visibility==='public'?'the public Open Games board. ':'private links. ')+(r.config.humans>guests?'Guest payouts go to the sponsor; wallet players receive their own payouts.':'All payouts go to the sponsor.')):(r.config.visibility==='public'?'One browser guest via the public Open Games board. ':'One browser guest via a private link. ')+(r.config.humans>1?'Guest payouts go to the sponsor; wallet players receive their own payouts.':'All payouts go to the sponsor.')):
      ((r.config.version===5||r.config.version>=7)?'Safe Retreat Code recovery':'U-protected value')+' and prizes for humans go to the registered MetaMask wallets.',
     'Confirmed payout amounts appear in the final match results.',
     r.config.funding==='maker'?('The Game Maker funds all seats.'+(guests>1?' Guests pay nothing.':guests===1?' The guest pays nothing.':'')):
      ownFunds?'Each human funds '+perPlayer+' cZAMAMock from their wallet. Deposits close one hour after the arena is created.':'The sponsor funds all seats. Personal deposits: 0.',
     ...(ownFunds?['Before play, cancelled entries are refunded. After start, refunds use the available balance, minus prior withdrawals.']:[]),
-    'The signed gas cap includes any required shared deployments.']
+    'The gas estimate includes any required shared deployments. Ongoing matches use the sponsor’s available SepETH balance, not a fixed match cap.']
   :isOpening(r.config)?[(r.config.version===3?'Ranked v3 / neutrals start with 0–2 troops':'Ranked v2 / guaranteed opening')+' / reserve '+openingReserve(r.config.rounds),
-    'If required, the same gas limit covers deployment of six shared contracts.']:[];
+    'If required, the gas estimate includes deployment of six shared contracts. Ongoing matches use the sponsor’s available SepETH balance.']:[];
  const {homes,labels}=layout(r.config.humans+r.config.npcs);
  const capitals=capitalOrder(r.config).slice(0,r.config.humans).map(i=>labels[homes[i]]);
  return ['cipheX Ranked · Sepolia 11155111','Start '+name+' / '+r.id,
+  ...(r.config.rulesetId?[`Ruleset ${r.config.rulesetId} / deployment ${r.config.deploymentId??'unassigned'} / topology ${r.config.topologyHash??'unassigned'}`]:[]),
   ...ranked,...(isOpening(r.config)?['Map seed '+r.config.seed+' / starting seat selected at creation']:[]),
   'Players: '+r.seats.map((s,i)=>s.address+' → '+capitals[i]).join(', '),'NPC: '+r.config.npcs+' / Rounds: '+r.config.rounds,
   r.config.funding==='maker'?'Game Maker: '+stake+(r.config.creditChoice?' cZAMAMock from existing credits or the same amount in ZAMAMock':' ZAMAMock')+' for the arena and '+wei+' wei in prepaid test gas. Unused prepayment and arena payouts stay with the Game Treasury.':
-   'Sponsor: '+(ownFunds?sponsored:stake)+' cZAMAMock / maximum '+wei+' wei in test gas',
+   'Sponsor: '+(ownFunds?sponsored:stake)+' cZAMAMock / estimated '+wei+' wei in test gas; actual gas is paid from the available sponsor balance',
   'Revision '+r.revision+' / '+nonce].join('\n');
 }

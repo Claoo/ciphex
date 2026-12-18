@@ -1,0 +1,133 @@
+{
+  "id": "03-opening",
+  "title": "Opening: expand with a plan.",
+  "label": "TACTICS 01 \u00b7 OPENING",
+  "scenes": [
+    {
+      "title": "READ BEFORE\nYOU COMMIT.",
+      "kicker": "01 / THE FIRST TURN",
+      "board": "gemini-0-player",
+      "lines": [
+        "Find your capital and reserve.",
+        "Unknown enemy troops are not zero."
+      ],
+      "text": "Before your first attack, identify your capital, reserve, and neighboring systems. Ownership and the defensive shield are public. Opposing troop counts are not. Read the actual starting reserve for your match, because the adaptive profile changes it with the round limit and seat count.",
+      "start": 5.5,
+      "duration": 17.666666666666668,
+      "speech": 16.344,
+      "audio": "audio/03-opening/01.wav"
+    },
+    {
+      "title": "CHOOSE A ROUTE,\nNOT JUST A HEX.",
+      "kicker": "02 / CONNECTED EXPANSION",
+      "board": "gemini-4",
+      "move": 4,
+      "lines": [
+        "Prefer useful connected territory.",
+        "Ask what the capture opens next."
+      ],
+      "text": "Your first capture should create a useful next turn. Prefer connected expansion with more than one promising continuation. Before committing, ask where that fleet can go afterward, and which route still links your new territory back to the capital. The nearest target is not always the best opening.",
+      "start": 23.166667,
+      "duration": 17.458333333333332,
+      "speech": 16.152,
+      "audio": "audio/03-opening/02.wav"
+    },
+    {
+      "title": "MORE THAN\nTHE DEFENDER.",
+      "kicker": "03 / ATTACK MATH",
+      "board": "gemini-6",
+      "move": 6,
+      "diagram": "attack",
+      "lines": [
+        "Attack must strictly exceed defence.",
+        "Equal strength does not capture."
+      ],
+      "text": "A capture requires strictly more attacking strength than the defending troops plus the public shield. An active capital can also defend with its reserve. Equality is a failed capture. On a valid repelled attack, one troop from the first source is donated to the defender. Blind repetition can make the target harder.",
+      "start": 40.625,
+      "duration": 18.916666666666668,
+      "speech": 17.616,
+      "audio": "audio/03-opening/03.wav"
+    },
+    {
+      "title": "LEAVE A\nFOOTHOLD.",
+      "kicker": "04 / SOURCES AND RESERVE",
+      "board": "gemini-8",
+      "move": 8,
+      "lines": [
+        "Leave at least one troop per source.",
+        "Reinforce connected owned systems."
+      ],
+      "text": "Keep at least one troop in every attacking source. Use reserve to reinforce a connected system you own, subject to the destination limit. Spending reserve also reduces what remains available to protect the capital. An early expansion is valuable only if your position can support it.",
+      "start": 59.541667,
+      "duration": 17.208333333333332,
+      "speech": 15.888,
+      "audio": "audio/03-opening/04.wav"
+    },
+    {
+      "title": "DISCOVER.\nDON'T ASSUME.",
+      "kicker": "05 / FRAGMENTS",
+      "board": "gemini-12",
+      "diagram": "fragments",
+      "lines": [
+        "U: 3 distinct pieces",
+        "K: 6 \u00b7 X: 4"
+      ],
+      "text": "Capturing territory can reveal fragments. In this ruleset, U has three distinct pieces, K has six, and X has four. Duplicate K pieces do not turn into U. Track which pieces you actually control and keep their systems connected; do not choose a route using information your player cannot see.",
+      "start": 76.75,
+      "duration": 18.583333333333332,
+      "speech": 17.256,
+      "audio": "audio/03-opening/05.wav"
+    },
+    {
+      "title": "END THE TURN\nWITH A NEXT TURN.",
+      "kicker": "OPENING CHECKLIST",
+      "board": "gemini-12-player",
+      "lines": [
+        "Connected route \u00b7 legal force",
+        "Protected capital \u00b7 useful next target"
+      ],
+      "text": "Before confirming, check four things: a connected route, a legal contribution, a capital you can still protect, and a useful next target. After the other players act, review what changed. Your opening plan should adapt to the board, not force the same sequence every game.",
+      "start": 95.333333,
+      "duration": 17.458333333333332,
+      "speech": 16.128,
+      "audio": "audio/03-opening/06.wav"
+    }
+  ],
+  "duration": 112.79166666666667,
+  "voice": "en-US-AndrewNeural",
+  "rate": "+2%",
+  "status": "local review cut",
+  "chapters": [
+    {
+      "title": "INTRO \u00b7 cipheX",
+      "start": 0
+    },
+    {
+      "title": "01 / THE FIRST TURN",
+      "start": 5.5
+    },
+    {
+      "title": "02 / CONNECTED EXPANSION",
+      "start": 23.166667
+    },
+    {
+      "title": "03 / ATTACK MATH",
+      "start": 40.625
+    },
+    {
+      "title": "04 / SOURCES AND RESERVE",
+      "start": 59.541667
+    },
+    {
+      "title": "05 / FRAGMENTS",
+      "start": 76.75
+    },
+    {
+      "title": "OPENING CHECKLIST",
+      "start": 95.333333
+    }
+  ],
+  "introDuration": 5.5,
+  "edition": "transparent-v3",
+  "frameCount": 2707
+}

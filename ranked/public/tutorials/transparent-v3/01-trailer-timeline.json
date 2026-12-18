@@ -1,0 +1,133 @@
+{
+  "id": "01-trailer",
+  "title": "They see your territory. Not your next move.",
+  "label": "OFFICIAL TRAILER \u00b7 LOCAL REVIEW CUT",
+  "scenes": [
+    {
+      "title": "VISIBLE EMPIRE.\nHIDDEN POWER.",
+      "kicker": "CONFIDENTIAL STRATEGY",
+      "art": "art-capital.jpg",
+      "board": "gemini-12-player",
+      "lines": [
+        "Your territory is public.",
+        "Your strength is not."
+      ],
+      "text": "They see your territory. They do not know your strength. In cipheX, every move is a signal. Every hidden fleet is a possibility.",
+      "start": 5.5,
+      "duration": 9.291666666666666,
+      "speech": 7.968,
+      "audio": "audio/01-trailer/01.wav"
+    },
+    {
+      "title": "MAKE YOUR\nFIRST MOVE.",
+      "kicker": "CLAIM THE STARS",
+      "board": "gemini-2",
+      "move": 2,
+      "lines": [
+        "Expand from your capital.",
+        "Turn a foothold into a frontier."
+      ],
+      "text": "Take command of a star system. Expand your frontier. Build the connections that keep your empire alive.",
+      "start": 14.791667,
+      "duration": 7.583333333333333,
+      "speech": 6.264,
+      "audio": "audio/01-trailer/02.wav"
+    },
+    {
+      "title": "ONE TARGET.\nMANY DIRECTIONS.",
+      "kicker": "COMBINE YOUR FORCES",
+      "board": "gemini-33",
+      "move": 33,
+      "lines": [
+        "Coordinate neighboring fleets.",
+        "Commit when the moment is right."
+      ],
+      "text": "Bring neighboring fleets together. Break through a defended system. Or watch an ambitious assault turn against you.",
+      "start": 22.375,
+      "duration": 7.541666666666667,
+      "speech": 6.24,
+      "audio": "audio/01-trailer/03.wav"
+    },
+    {
+      "title": "THIRTEEN PIECES.\nONE OBJECTIVE.",
+      "kicker": "DISCOVER \u00b7 CONNECT \u00b7 COMPLETE",
+      "board": "gemini-18",
+      "diagram": "fragments",
+      "lines": [
+        "U 3 \u00b7 K 6 \u00b7 X 4",
+        "Protect the links to your capital."
+      ],
+      "text": "Search for thirteen fragments. Keep them connected. Your next discovery could bring the puzzle within reach. Losing a vital link could take it away.",
+      "start": 29.916667,
+      "duration": 10.041666666666666,
+      "speech": 8.712,
+      "audio": "audio/01-trailer/04.wav"
+    },
+    {
+      "title": "SMALL DUEL.\nGALAXY-SIZED PLANS.",
+      "kicker": "TWO TO EIGHT SEATS",
+      "board": "octans-60",
+      "lines": [
+        "Seven maps.",
+        "Blitz \u00b7 Standard \u00b7 Campaign"
+      ],
+      "text": "From a focused duel to an eight-seat struggle. Choose your pace. Play against tactical opponents, and build a match with other players.",
+      "start": 39.958333,
+      "duration": 9.083333333333334,
+      "speech": 7.776,
+      "audio": "audio/01-trailer/05.wav"
+    },
+    {
+      "title": "OUTTHINK\nTHE VISIBLE.",
+      "kicker": "cipheX",
+      "art": "art-battle.jpg",
+      "board": "gemini-37",
+      "lines": [
+        "Learn the board. Start a match.",
+        "Then replay every turning point."
+      ],
+      "text": "Confidential strategy, built with Zama FHEVM. Learn the board. Start your match. And make the move they never saw coming. cipheX.",
+      "start": 49.041667,
+      "duration": 9.75,
+      "speech": 8.424,
+      "audio": "audio/01-trailer/06.wav"
+    }
+  ],
+  "duration": 58.791666666666664,
+  "voice": "en-US-AndrewNeural",
+  "rate": "+2%",
+  "status": "local review cut",
+  "chapters": [
+    {
+      "title": "INTRO \u00b7 cipheX",
+      "start": 0
+    },
+    {
+      "title": "CONFIDENTIAL STRATEGY",
+      "start": 5.5
+    },
+    {
+      "title": "CLAIM THE STARS",
+      "start": 14.791667
+    },
+    {
+      "title": "COMBINE YOUR FORCES",
+      "start": 22.375
+    },
+    {
+      "title": "DISCOVER \u00b7 CONNECT \u00b7 COMPLETE",
+      "start": 29.916667
+    },
+    {
+      "title": "TWO TO EIGHT SEATS",
+      "start": 39.958333
+    },
+    {
+      "title": "cipheX",
+      "start": 49.041667
+    }
+  ],
+  "introDuration": 5.5,
+  "edition": "transparent-v3",
+  "frameCount": 1411
+}

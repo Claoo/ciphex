@@ -1,5 +1,7 @@
 # cipheX
 
+[Memorie de proiect — grafica validată și starea prototipurilor](MEMORY.md)
+
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
 [Open cipheX](https://ciphex-v7.duckdns.org) · [Play on Sepolia](https://ciphex-v7.duckdns.org/player) · [Watch in Jury](https://ciphex-v7.duckdns.org/jury) · [Google Cloud Deployment](docs/google-cloud-deployment.md) · [Seven NPC replays](docs/jury-replays.md)
@@ -12,11 +14,12 @@ cipheX is a turn-based hex strategy game for two to eight human or NPC players. 
 
 Open a completed game in **Jury**, select **Watch replay**, then choose a player or **Observer** under **Replay perspective**. Compare what a player knew before a contested move with the outcome recorded on Sepolia. The host reconstructs earlier observer balances from the final board and recorded player views.
 
-- The [seven NPC demos](docs/jury-replays.md) cover every map from Gemini to Octans. They were played on v4, when victory required decoding X alone.
-- [Crux v4](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-6f3f71017251570b078a4dba) shows the earlier victory rule. [Final result on Sepolia](https://sepolia.etherscan.io/tx/0x04a93ebc067aaece76b79f62be983763ee9e2365f09efc7c8f08069482c5a898)
-- [Orion v6](https://delight-planet-pal-embedded.trycloudflare.com/jury?match=ranked-61bfae2cbdb3f5837f51f5aa) shows the Safe Retreat Code rule also used in v7. [Final move on Sepolia](https://sepolia.etherscan.io/tx/0xcc2ac1e98057b0ad2881ddbac4e5830642906aaaf71848548b32879d1f9d99f1)
+- **Live Jury directory (Google Cloud US-Central):** [Watch all live & completed replays](https://ciphex-v7.duckdns.org/jury)
+  - [Pleiade (7 seats · Sepolia)](https://ciphex-v7.duckdns.org/jury?match=ranked-aff09e032baa5e52a0a64d52)
+  - [Triangulum (3 seats · Sepolia)](https://ciphex-v7.duckdns.org/jury?match=ranked-dacc619c6a458ae705a57bbf)
+- **Historical Sepolia on-chain proofs:** [Seven NPC benchmark results](docs/jury-replays.md) · Crux v4 ([Final result on Sepolia](https://sepolia.etherscan.io/tx/0x04a93ebc067aaece76b79f62be983763ee9e2365f09efc7c8f08069482c5a898)) · Orion v6 ([Final move on Sepolia](https://sepolia.etherscan.io/tx/0xcc2ac1e98057b0ad2881ddbac4e5830642906aaaf71848548b32879d1f9d99f1))
 
-The live server is hosted on Google Cloud at [ciphex-v7.duckdns.org](https://ciphex-v7.duckdns.org) and runs cleanly on Ranked v8 (with v7 core arena rules); completed matches appear automatically in **Jury**. The historical v4 and v6 links above document earlier deployments.
+The live server is hosted on Google Cloud (`us-central1`) at [ciphex-v7.duckdns.org](https://ciphex-v7.duckdns.org) and runs cleanly on Ranked v8 (with v7 core arena rules); every completed match appears automatically in **Jury** without requiring a wallet.
 
 ## Choose a match
 

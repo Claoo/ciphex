@@ -23,7 +23,7 @@ test('unresolvedRevert still blocks any reverted non-publish receipt', () => {
   assert.equal(unresolvedRevert([{ label: 'settle', status: 0, costWei: '1' }]), true);
 });
 
-test('guardFor allows bounded publish retries, rejects duplicates and non-publish reverts, and enforces gas budget', () => {
+test('guardFor allows bounded publish retries and rejects duplicates and non-publish reverts', () => {
   const guard = guardFor(entries);
   const base = { label: id + ':act 36', status: 1, costWei: '100', preflight: { nonce: 10 } };
   const rev = nonce => ({ label: id + ':publish 36', status: 0, costWei: '100', preflight: { nonce } });

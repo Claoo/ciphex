@@ -1,0 +1,170 @@
+{
+  "edition": "transparent-v3",
+  "introSeconds": 5.5,
+  "introSha256": "aeddabd26a68051f897fa33608efff32209e927cafeb444a1a7bc367e45412fb",
+  "logoSha256": "a9827805eacfdd4168c2c96717814063ea9b4c2b54f311076323542455b6a1c8",
+  "transparentLogo": true,
+  "files": [
+    "01-trailer.mp4",
+    "02-start-and-invite.mp4",
+    "03-opening.mp4",
+    "04-midgame.mp4",
+    "05-endgame.mp4"
+  ],
+  "originalVideosPreserved": true,
+  "productionChanged": false,
+  "source": "approved-local-video-export",
+  "footage": "Local FHE mock examples and explanatory invitation/checkout diagrams; not new online UI recordings.",
+  "packagedFiles": [
+    {
+      "file": "01-trailer.mp4",
+      "bytes": 17005050,
+      "sha256": "646b18a22bb08dff795ab4093dbdce3d04dda269aaeb1719553c304767c924eb"
+    },
+    {
+      "file": "01-trailer.vtt",
+      "bytes": 1219,
+      "sha256": "9c12631a538e19be92754f531116e8c5c10808fbcec14906771d56e311a33fd4"
+    },
+    {
+      "file": "01-trailer.srt",
+      "bytes": 1209,
+      "sha256": "89b441de5e1c4a81559999840f167149b1d2d65d9261e9d133bc92f37f47a0b4"
+    },
+    {
+      "file": "01-trailer-poster.jpg",
+      "bytes": 246571,
+      "sha256": "b61efd6509ce92625e16914e1ce5ae25354b72b7ca1ee7e08a43a66a5c9ca950"
+    },
+    {
+      "file": "01-trailer-transcript.txt",
+      "bytes": 900,
+      "sha256": "60d9af07fb35f3e42d680b1c2210c2b0b21dc0f4387407d0bec5b75d879d13b6"
+    },
+    {
+      "file": "01-trailer-timeline.json",
+      "bytes": 4154,
+      "sha256": "8eecab3cca951ca69b8aa86a01ce64efbd4e60de75bd8f76aa17379b4d11d1d3"
+    },
+    {
+      "file": "02-start-and-invite.mp4",
+      "bytes": 7471714,
+      "sha256": "de7973ee26350361bc2c2dfd67ad3abb24c401d939fb7542a0dd49be338b3229"
+    },
+    {
+      "file": "02-start-and-invite.vtt",
+      "bytes": 3217,
+      "sha256": "fd79411102bddf088c6d11e74c0da10e3abe756f3c28d8d1f27f186468d9cc07"
+    },
+    {
+      "file": "02-start-and-invite.srt",
+      "bytes": 3207,
+      "sha256": "d0a23d98bc302a7684f7c0239be6eb45590db974185aa37960a6507a92ae568d"
+    },
+    {
+      "file": "02-start-and-invite-poster.jpg",
+      "bytes": 112923,
+      "sha256": "f61042a052e0133c80999312051b9ea631ae77aed8b776e477d10080cdc0e3a0"
+    },
+    {
+      "file": "02-start-and-invite-transcript.txt",
+      "bytes": 2275,
+      "sha256": "f194a493ab568cf435d05954cee85a1779f58ab6f532dcbf7e7b71267b56e3f4"
+    },
+    {
+      "file": "02-start-and-invite-timeline.json",
+      "bytes": 6119,
+      "sha256": "c531dffa6aca80f02f4b270f59311e2595ec1637b84a4cf6be7319a8129541ad"
+    },
+    {
+      "file": "03-opening.mp4",
+      "bytes": 10618092,
+      "sha256": "b1bbaa740d1ed6b2e79b5ab928ee52d8332c2cea924016752d6c4e8a7733f7fe"
+    },
+    {
+      "file": "03-opening.vtt",
+      "bytes": 2664,
+      "sha256": "d57515925f6b8b2c64f6c04c463bd51d18c6aacb0cca38f84e3173c3f922efb0"
+    },
+    {
+      "file": "03-opening.srt",
+      "bytes": 2654,
+      "sha256": "4f00044e989fa34916acbcc561fcc48aba5813356a8def9f795ae46ac3a35c5b"
+    },
+    {
+      "file": "03-opening-poster.jpg",
+      "bytes": 142848,
+      "sha256": "1e0c184b73fd961d5454238aa3157d3c5f5013e4eba898b05a758d83d81d8dab"
+    },
+    {
+      "file": "03-opening-transcript.txt",
+      "bytes": 1893,
+      "sha256": "4bf40cccd49a2fd07a0470dcbf66968d8ce449461ed4c0b80aef7a40619016c2"
+    },
+    {
+      "file": "03-opening-timeline.json",
+      "bytes": 5137,
+      "sha256": "766848eff4111efdc860b429bd14038bacc731e6604b2be6a4bd44165002d93e"
+    },
+    {
+      "file": "04-midgame.mp4",
+      "bytes": 11663951,
+      "sha256": "23c03919466d8c03d6d402104c3ce1c2bdc7c81869127a3ec6344207d828b782"
+    },
+    {
+      "file": "04-midgame.vtt",
+      "bytes": 2690,
+      "sha256": "0943786929383a6c929f1e98ff72ae5f8a9e825cbe0be4aa9ad7dd6c597ccda9"
+    },
+    {
+      "file": "04-midgame.srt",
+      "bytes": 2680,
+      "sha256": "018da2f2730692a217ac3e2358784f277272073cf66b9897c1585d9ede9a783d"
+    },
+    {
+      "file": "04-midgame-poster.jpg",
+      "bytes": 156151,
+      "sha256": "3fc8a3fb928a67cecaab01b4588bbe2f9b70644871b22f21542602cc82067364"
+    },
+    {
+      "file": "04-midgame-transcript.txt",
+      "bytes": 1932,
+      "sha256": "84886638a84f642eefa825ad049278bafb056b35f36f52e56a4fea951d8c88f7"
+    },
+    {
+      "file": "04-midgame-timeline.json",
+      "bytes": 5226,
+      "sha256": "f349d46883afdc05f63d8a14ef20ce460640a2f2540415d51d34d4d4d9e5244d"
+    },
+    {
+      "file": "05-endgame.mp4",
+      "bytes": 10744219,
+      "sha256": "d97e79ff238fa5279004ce8ffcfa6e847c409fcd4cb5856420f7a8f346f946a3"
+    },
+    {
+      "file": "05-endgame.vtt",
+      "bytes": 2747,
+      "sha256": "4e13145ce0edc564a82814633da34ed78b40b2ab6c9f7b7303dac8e39c38eb2d"
+    },
+    {
+      "file": "05-endgame.srt",
+      "bytes": 2737,
+      "sha256": "c1d852540b02fa340cd3b38cfc108bc1326d06a9ffe08951353f8f072a8b4e70"
+    },
+    {
+      "file": "05-endgame-poster.jpg",
+      "bytes": 159768,
+      "sha256": "395cdf3ac032f96ddea9a23b948c6276fe2ed509ddad43b4ef3bb8480c8f3d41"
+    },
+    {
+      "file": "05-endgame-transcript.txt",
+      "bytes": 1968,
+      "sha256": "8836d88a9a7c3b17c32e91c87f00cc16e5933ad9e171951723b97e598b9d5563"
+    },
+    {
+      "file": "05-endgame-timeline.json",
+      "bytes": 5188,
+      "sha256": "4c234a149be50475bbe25210233ff2847a9016413fad10fa7c8e3400d97b729a"
+    }
+  ]
+}

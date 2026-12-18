@@ -1,0 +1,133 @@
+{
+  "id": "04-midgame",
+  "title": "Midgame: control the connections.",
+  "label": "TACTICS 02 \u00b7 MIDGAME",
+  "scenes": [
+    {
+      "title": "FIGHT FOR\nTHE CONNECTION.",
+      "kicker": "01 / THE POSITION",
+      "board": "gemini-18",
+      "lines": [
+        "A narrow route can carry an empire.",
+        "Study bridges before chasing territory."
+      ],
+      "text": "In the midgame, count more than systems. Look for the narrow connections between a frontier and its capital. A strategically placed capture can isolate valuable territory. Protect your own bridges while threatening an opponent's, and remember that a visual gap is not proof of weakness.",
+      "start": 5.5,
+      "duration": 17.25,
+      "speech": 15.936,
+      "audio": "audio/04-midgame/01.wav"
+    },
+    {
+      "title": "CUT THE LINK.\nCHANGE THE OPTIONS.",
+      "kicker": "02 / A REAL REPLAY EXAMPLE",
+      "board": "gemini-19",
+      "move": 19,
+      "lines": [
+        "C3 falls; D3 becomes disconnected.",
+        "Troops remain. Fragment contribution stops."
+      ],
+      "text": "Here is a completed local replay. When C3 is captured, D3 loses its connection to the capital. Its troops and defensive rules remain in force. But reinforcement becomes unavailable, and its fragments no longer contribute to the connected collection. Restoring the route can restore that contribution.",
+      "start": 22.75,
+      "duration": 18.875,
+      "speech": 17.568,
+      "audio": "audio/04-midgame/02.wav"
+    },
+    {
+      "title": "CONCENTRATE\nWITHOUT STRANDING.",
+      "kicker": "03 / MULTI-SOURCE ATTACKS",
+      "board": "gemini-33",
+      "move": 33,
+      "lines": [
+        "Combine adjacent owned sources.",
+        "Preserve a path and a response."
+      ],
+      "text": "Combine contributions from adjacent systems you own to concentrate force on one target. Each source must retain a troop. Judge the position after the attack as carefully as the attack itself. A breakthrough that leaves several weak source systems can hand the opponent a counterattack.",
+      "start": 41.625,
+      "duration": 16.833333333333332,
+      "speech": 15.528,
+      "audio": "audio/04-midgame/03.wav"
+    },
+    {
+      "title": "MOVE THE FORCE\nYOU ALREADY HAVE.",
+      "kicker": "04 / TRANSFER AND REINFORCE",
+      "board": "gemini-16",
+      "move": 16,
+      "lines": [
+        "Transfer from adjacent owned sources.",
+        "A transfer destination holds at most 10."
+      ],
+      "text": "Use Transfer to reposition troops from adjacent owned systems. Respect the shared destination limit of ten. Reinforce draws from reserve into a connected owned system, also respecting its limit. These orders can prepare a later attack, but they spend a turn. Compare preparation with what the opponent can do next.",
+      "start": 58.458333,
+      "duration": 19.208333333333332,
+      "speech": 17.904,
+      "audio": "audio/04-midgame/04.wav"
+    },
+    {
+      "title": "COUNT THE\nWHOLE CAPITAL.",
+      "kicker": "05 / THE HANGAR",
+      "board": "gemini-28",
+      "move": 28,
+      "lines": [
+        "Garrison + public shield + active reserve",
+        "Do not estimate from the star alone."
+      ],
+      "text": "A capital is more than the fleet beside its star. When active, its remaining reserve contributes to defence through the hangar. The ships are drawn outside the capital, but the rule is part of the same battle. Do not infer the hidden reserve from the number of decorative ships.",
+      "start": 77.666667,
+      "duration": 16.291666666666668,
+      "speech": 14.976,
+      "audio": "audio/04-midgame/05.wav"
+    },
+    {
+      "title": "READ THE\nLAST ROUND.",
+      "kicker": "MIDGAME CHECKLIST",
+      "board": "gemini-19",
+      "diagram": "replay",
+      "lines": [
+        "Recent moves \u2192 changed routes",
+        "Targets \u2192 threats \u2192 next order"
+      ],
+      "text": "When your turn returns, review the recent moves. Which routes changed? Which systems became disconnected? Which fragment contributions disappeared? Update your plan before selecting an order. In a completed replay, compare perspectives to learn what you knew at the time and what only became visible afterward.",
+      "start": 93.958333,
+      "duration": 18.958333333333332,
+      "speech": 17.64,
+      "audio": "audio/04-midgame/06.wav"
+    }
+  ],
+  "duration": 112.91666666666667,
+  "voice": "en-US-AndrewNeural",
+  "rate": "+2%",
+  "status": "local review cut",
+  "chapters": [
+    {
+      "title": "INTRO \u00b7 cipheX",
+      "start": 0
+    },
+    {
+      "title": "01 / THE POSITION",
+      "start": 5.5
+    },
+    {
+      "title": "02 / A REAL REPLAY EXAMPLE",
+      "start": 22.75
+    },
+    {
+      "title": "03 / MULTI-SOURCE ATTACKS",
+      "start": 41.625
+    },
+    {
+      "title": "04 / TRANSFER AND REINFORCE",
+      "start": 58.458333
+    },
+    {
+      "title": "05 / THE HANGAR",
+      "start": 77.666667
+    },
+    {
+      "title": "MIDGAME CHECKLIST",
+      "start": 93.958333
+    }
+  ],
+  "introDuration": 5.5,
+  "edition": "transparent-v3",
+  "frameCount": 2710
+}

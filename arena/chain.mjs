@@ -6,11 +6,11 @@ import { EthersProvider } from '@zama-fhe/sdk/ethers';
 import { sepolia } from '@zama-fhe/sdk/chains';
 import { node } from '@zama-fhe/sdk/node';
 import { estimateForLabel } from './funding.mjs';
+import {checkGasFunding,transactionGasCeiling,networkGasLimit} from './gas-policy.mjs';
 import { chainId, rpcUrl } from './session.mjs';
 
 export const EVIDENCE = process.env.SOLO_EVIDENCE ?? '/evidence';
 const secret = process.env.SOLO_KEEPER_FILE ?? '/run/secrets/keeper';
-const maximumGas = 16_777_216n;
 
 export async function keeperWallet(provider) {
   return new Wallet((await readFile(secret, 'utf8')).trim(), provider);
@@ -52,9 +52,10 @@ export function publicDecryptor(provider) {
 
 export async function signerQueue(provider, {
   deploymentMargin = 25n, evidence = EVIDENCE,
-  budget = parseEther(process.env.SOLO_BUDGET ?? '0.005'), guard, window = 1,
+  budget = parseEther(process.env.SOLO_BUDGET ?? '0.005'), guard, window = 1, networkGasCeiling = false,
 } = {}) {
   if(deploymentMargin<15n||deploymentMargin>25n)throw Error('Invalid deployment margin');
+  if(typeof networkGasCeiling!=='boolean'||(networkGasCeiling&&typeof guard!=='function'))throw Error('Network gas policy requires a registered-job guard');
   await ensureSepolia(provider);
   const wallet = await keeperWallet(provider);
   const journalPath = join(evidence, 'transactions.json');
@@ -140,32 +141,36 @@ export async function signerQueue(provider, {
       await ensureSepolia(provider);
       const { nonce: expectedNonce, ...request } = transaction;
       const call = { ...request, from: wallet.address, value: 0n };
-      const [estimate, fees, balance, remote] = await Promise.all([
+      const [estimate, fees, balance, remote, block] = await Promise.all([
         estimateForLabel(provider,call,label,journal.receipts), provider.getFeeData(),
         provider.getBalance(wallet.address), provider.send('eth_getTransactionCount', [wallet.address, 'pending']).then(Number),
+        networkGasCeiling?provider.getBlock('latest'):Promise.resolve(null),
       ]);
       const nonce=pending.length ? pending.at(-1).preflight.nonce+1 : remote;
       if(remote>nonce)throw Error('Unexpected transaction in sponsor account');
       if (expectedNonce !== undefined && expectedNonce !== nonce) throw Error('Solo deployment nonce changed');
       const factor = !call.to && estimate > 13_400_000n ? 100n + deploymentMargin : 125n;
-      const gasLimit = (estimate * factor + 99n) / 100n;
+      const padded = (estimate * factor + 99n) / 100n;
+      const network = networkGasCeiling?networkGasLimit(estimate,padded,block):null;
+      const gasLimit = network?.gasLimit??padded;
       const priority = fees.maxPriorityFeePerGas ?? 1n;
       const maxFee = fees.maxFeePerGas ?? (fees.gasPrice ?? 1n) * 2n + priority;
       const cost = gasLimit * maxFee;
       const spent = journal.receipts.reduce((total, entry) => total + BigInt(entry.costWei), 0n);
       const reserved=pending.map(({label,preflight})=>({label,preflight,costWei:preflight.maxCostWei}));
-      const exposure=cost+reserved.reduce((v,r)=>v+BigInt(r.costWei),0n);
+      const reservedCost=reserved.reduce((v,r)=>v+BigInt(r.costWei),0n);
       const maximumSpend = typeof budget === 'function' ? budget(journal.receipts) : budget;
-      // Only a deployment of the v7 implementation may exceed the ordinary ceiling.
-      // Keep the signed per-match allowance and treasury checks in force.
-      const ceiling = !call.to && /^ranked-[0-9a-f]{24}:deploy RankArenaV7$/.test(label) ? 30_000_000n : maximumGas;
-      if (gasLimit > ceiling || exposure > balance || exposure > maximumSpend - spent) throw Error('Keeper gas funding or budget limit');
+      // Registered Ranked jobs follow the current network limit. Standalone
+      // tools retain their reviewed fixed ceiling and optional spending budget.
+      const ceiling = network?.ceiling??transactionGasCeiling(label,call.to);
+      checkGasFunding({gasLimit,ceiling,cost,balance,reserved:reservedCost,spent,budget:maximumSpend});
       if (guard) guard({ label, cost, nonce, estimate, receipts: [...journal.receipts,...reserved] });
       const raw = await wallet.signTransaction({
         ...call, chainId, type: 2, nonce, gasLimit, maxFeePerGas: maxFee, maxPriorityFeePerGas: priority,
       });
       const preflight = { at: Date.now(), nonce, estimate: String(estimate), limit: String(gasLimit),
         maxFeeWei: String(maxFee), maxCostWei: String(cost) };
+      if(network)preflight.network={blockNumber:network.blockNumber,blockHash:network.blockHash,gasLimit:String(network.ceiling)};
       if(window>1)preflight.inFlight=pending.length+1;
       const signed = { label, hash: keccak256(raw), raw, preflight };
       await persist(journal.receipts,[...pending,signed]);

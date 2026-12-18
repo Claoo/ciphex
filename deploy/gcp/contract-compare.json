@@ -1,0 +1,8 @@
+{
+  "steps":[
+    {"id":"prepare-report-dir","name":"gcr.io/cloud-builders/docker","entrypoint":"sh","args":["-c","mkdir -p /workspace/reports && chmod 0777 /workspace/reports"]},
+    {"id":"old-artifacts","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","-v","/workspace:/probe:ro","-v","/workspace/reports:/reports","--entrypoint","node","${_OLD_IMAGE}","/probe/compare-contracts.mjs","baseline"]},
+    {"id":"candidate-artifacts","name":"gcr.io/cloud-builders/docker","args":["run","--rm","--network","none","--read-only","-v","/workspace:/probe:ro","-v","/workspace/reports:/reports","--entrypoint","node","${_IMAGE}","/probe/compare-contracts.mjs","compare"]}
+  ],
+  "timeout":"600s"
+}

@@ -9,3 +9,12 @@ node_modules/
 *.key
 *.pem
 *.log
+videos/
+
+# Local tooling caches and raw recordings
+__pycache__/
+*.py[cod]
+.vscode/
+/video-intro.mp4
+/video-outro.mp4
+/voice-record1.mp4

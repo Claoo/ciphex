@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {NAMES,deploymentOrder,gasGuard,deployFresh,deploymentGasLimit} from './deploy-model.mjs';
+function fixture(){
+ const keeper='0xkeeper',backing='0xbacking',wrapper='0xwrapper',state={kind:'fresh-v9-staging-v1',chainId:11155111,keeper,backing,wrapper,addresses:{},transactions:{}};
+ const deps={RankCombatV9:['RankSecretsV9','RankBoardV9'],SettlementV9:['RankSecretsV9','RankBoardV9'],RankAwardsV9:['RankSecretsV9','RankBoardV9'],RankArenaV9:['RankEntry','RankCombatV9','SettlementV9','RankAwardsV9']};
+ const artifacts=Object.fromEntries(NAMES.map(name=>[name,{name,linkReferences:{source:Object.fromEntries((deps[name]??[]).map(d=>[d,[]]))}}]));
+ const calls=[],transactions=new Map(),receipts=new Map();let saved=0;
+ const provider={estimateGas:async()=>100n,getCode:async()=> '0x1234',getTransaction:async h=>transactions.get(h),getTransactionReceipt:async h=>receipts.get(h)};
+ const ledger={address:keeper,send:async(label,tx)=>{calls.push(label);const name=label.split(' ').at(-1),hash='hash-'+name;if(!transactions.has(hash)){transactions.set(hash,{from:keeper,data:tx.data});receipts.set(hash,{status:1,hash,contractAddress:'0x'+name});}return receipts.get(hash);}};
+ const makeFactory=(a,links)=>{for(const dep of deps[a.name]??[])assert(links[dep]);return {getDeployTransaction:async(...args)=>({data:JSON.stringify({name:a.name,args,links:(deps[a.name]??[]).map(d=>links[d])})})};};
+ return {state,keeper,backing,wrapper,artifacts,hash:x=>x,makeFactory,provider,ledger,save:async()=>saved++,calls,transactions,receipts,get saved(){return saved;}};
+}
+test('fresh deployment links dependencies, records nine contracts, and uses staging constructors',async()=>{const f=fixture();const r=await deployFresh({...f,apply:true});assert(r.complete);assert.equal(f.saved,9);const order=f.calls.map(x=>x.split(' ').at(-1));assert(order.indexOf('RankSecretsV9')<order.indexOf('RankCombatV9'));assert(order.indexOf('RankArenaV9')<order.indexOf('GameFactoryV9'));assert.deepEqual(JSON.parse(f.transactions.get('hash-RankArenaV9').data).args,['0xkeeper','0xwrapper']);});
+test('rerun validates on-chain creations and does not send duplicate deployments',async()=>{const f=fixture();await deployFresh({...f,apply:true});const count=f.calls.length;await deployFresh({...f,apply:true});assert.equal(f.calls.length,count);});
+test('dry-run does not save/sign and honestly blocks dependent estimates',async()=>{const f=fixture();const r=await deployFresh({...f,apply:false});assert(r.partialEstimate);assert.equal(f.calls.length,0);assert.equal(f.saved,0);assert(r.steps.some(x=>x.name==='GameFactoryV9'&&x.blockedBy.includes('RankArenaV9')));});
+test('keeper mismatch and wrong persisted creation input fail closed',async()=>{const f=fixture();f.ledger.address='other';await assert.rejects(deployFresh({...f,apply:true}),/keeper/);f.ledger.address=f.keeper;await deployFresh({...f,apply:true});f.transactions.get('hash-RankEntry').data='tampered';await assert.rejects(deployFresh({...f,apply:true}),/creation input/);});
+test('budget and unexpected/cyclic dependencies fail closed',()=>{assert.throws(()=>gasGuard({cost:51_000_000_000_000_000n}),/Per-transaction/);assert.throws(()=>gasGuard({cost:2_000_000_000_000_000n,receipts:[{costWei:'199000000000000000'}]}),/Total/);const f=fixture();f.artifacts.RankEntry.linkReferences={x:{Unknown:[]}};assert.throws(()=>deploymentOrder(f.artifacts),/Unrecognized/);f.artifacts.RankEntry.linkReferences={x:{RankEntry:[]}};assert.throws(()=>deploymentOrder(f.artifacts),/Cyclic/);});
+test('receipt persisted in ledger but absent from manifest is recovered without divergent creation',async()=>{const f=fixture();await deployFresh({...f,apply:true});delete f.state.addresses.MatchCheckoutV8;delete f.state.transactions.MatchCheckoutV8;const before=f.transactions.size;await deployFresh({...f,apply:true});assert.equal(f.transactions.size,before);assert(f.state.addresses.MatchCheckoutV8);});
+
+test('large model uses 15 percent within 30M ceiling',()=>{assert.equal(deploymentGasLimit('RankArenaV9',25316232n),29113667n);assert.throws(()=>deploymentGasLimit('MatchCheckoutV8',20000000n),/ceiling/);});

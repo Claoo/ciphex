@@ -1,17 +1,20 @@
 // Public geometry only. Keep the fragment schedule and every untouched troop pair in place.
 import {layout,cost} from './rules.mjs';
+import {ADAPTIVE,reserveFor,ruleset} from './profiles.mjs';
+import {topologyCatalog} from './topology-catalog.mjs';
 
 export const openingReserve=rounds=>rounds<=15?10:20;
 export const openingCost=(n,rounds)=>cost(n,rounds,openingReserve(rounds));
 export const neutralCost=(n,rounds)=>cost(n,rounds,openingReserve(rounds),2);
-export function prizeCost(n,rounds){
+export function prizeCost(n,rounds,reserve=openingReserve(rounds)){
  const rate=0.5,prize=15,fee=2.5;
- const territory=(10+openingReserve(rounds))*rate;
+ const territory=(10+reserve)*rate;
  const entry=territory+prize+fee;
  return {stake:entry*n+(layout(n).cells.length-n),rate,entry,territory,prize,fee,prizePool:n*prize};
 }
-export function openingLayout(n,shuffle,independent=false){
- let m=layout(n);
+export function openingLayout(n,shuffle,independent=false,compiled=false){
+ const topology=compiled?topologyCatalog.topologies.find(t=>t.n===n):null;
+ let m=topology?{...topology,initial:topology.cells.map((_,i)=>topology.homes.includes(i)?topology.homes.indexOf(i):n)}:layout(n);
  if(shuffle){
   // Optional public indexing experiment. Home coordinates, seat numbers and labels stay fixed.
   const neutral=m.initial.flatMap((owner,i)=>owner===n?[i]:[]);
@@ -53,7 +56,7 @@ export function splitOpening(value){
  return value<=4?value:value+1;
 }
 
-export const isOpening=config=>[2,3,4,5,6,7].includes(config.version);
+export const isOpening=config=>[2,3,4,5,6,7,8,9].includes(config.version);
 export const playerFunded=config=>config.version===6||config.funding==='players';
 export function capitalOrder(config){
  const n=config.humans+config.npcs;
@@ -69,6 +72,7 @@ export function fundingFor(config){
 }
 export function economyFor(config){
  const n=config.humans+config.npcs;
+ if(ruleset(config)===ADAPTIVE)return prizeCost(n,config.rounds,reserveFor(config));
  if(config.version>=4||playerFunded(config))return prizeCost(n,config.rounds);
  if(config.version===3)return neutralCost(n,config.rounds);
  return isOpening(config)?openingCost(n,config.rounds):cost(n,config.rounds);
@@ -77,11 +81,16 @@ export function boardFor(config){
  const n=config.humans+config.npcs;
  if(!isOpening(config))return layout(n);
  if(!Number.isInteger(config.seed)||config.seed<0||config.seed>0xffffffff)throw Error('Missing layout seed');
- let m=openingLayout(n,random(config.seed),config.version>=3);
+ const adaptive=ruleset(config)===ADAPTIVE;
+ if(adaptive&&config.topologyHash&&config.topologyHash!==topologyCatalog.topologies.find(t=>t.n===n)?.hash)throw Error('Topology revision differs');
+ let m=openingLayout(n,random(config.seed),config.version>=3,adaptive);
  if(config.capitals){
   const homes=capitalOrder(config).map(i=>m.homes[i]);
   const owners=new Map(homes.map((cell,seat)=>[cell,seat]));
   m={...m,homes,initial:m.cells.map((_,i)=>owners.get(i)??n)};
+ }
+ if(config.version>=9){
+  return {...m,initialReserve:reserveFor(config),rulesetId:ruleset(config),retreatRequired:true,strictRetreat:true,linkedSupply:true,hangarDefense:true,hangarAbsorb:true,winnerTakesFull:true,noDrawRefund:true};
  }
  return config.version>=5?{...m,retreatRequired:true}:m;
 }

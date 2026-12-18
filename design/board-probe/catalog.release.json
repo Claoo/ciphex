@@ -1,0 +1,459 @@
+{
+  "schema": 1,
+  "nodes": [
+    {
+      "id": "asset:fragment/K",
+      "kind": "asset",
+      "cell": "32",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/K/1",
+      "kind": "part",
+      "cell": "33",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/K/2",
+      "kind": "part",
+      "cell": "34",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/K/3",
+      "kind": "part",
+      "cell": "35",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/K/4",
+      "kind": "part",
+      "cell": "36",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/K/5",
+      "kind": "part",
+      "cell": "37",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/K/6",
+      "kind": "part",
+      "cell": "38",
+      "status": "release-candidate"
+    },
+    {
+      "id": "motion:fragment/K/insert",
+      "kind": "motion",
+      "cell": "39",
+      "status": "release-candidate"
+    },
+    {
+      "id": "asset:fragment/X",
+      "kind": "asset",
+      "cell": "40",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/X/1",
+      "kind": "part",
+      "cell": "41",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/X/2",
+      "kind": "part",
+      "cell": "42",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/X/3",
+      "kind": "part",
+      "cell": "43",
+      "status": "release-candidate"
+    },
+    {
+      "id": "part:fragment/X/4",
+      "kind": "part",
+      "cell": "44",
+      "status": "release-candidate"
+    },
+    {
+      "id": "motion:fragment/X/insert",
+      "kind": "motion",
+      "cell": "45",
+      "status": "release-candidate"
+    },
+    {
+      "id": "scene:board",
+      "kind": "scene",
+      "cell": "46",
+      "status": "release-candidate"
+    },
+    {
+      "id": "motion:fragment/loss",
+      "kind": "motion",
+      "cell": "47",
+      "status": "release-candidate"
+    },
+    {
+      "id": "motion:fleet/attack",
+      "kind": "motion",
+      "cell": "48",
+      "status": "release-candidate"
+    },
+    {
+      "id": "motion:fleet/transfer",
+      "kind": "motion",
+      "cell": "49",
+      "status": "release-candidate"
+    },
+    {
+      "id": "motion:fleet/reinforce",
+      "kind": "motion",
+      "cell": "50",
+      "status": "release-candidate"
+    },
+    {
+      "id": "asset:capital",
+      "kind": "asset",
+      "cell": "51",
+      "status": "release-candidate"
+    },
+    {
+      "id": "asset:hangar",
+      "kind": "asset",
+      "cell": "52",
+      "status": "release-candidate"
+    },
+    {
+      "id": "asset:stars",
+      "kind": "asset",
+      "cell": "53",
+      "status": "release-candidate"
+    }
+  ],
+  "edges": [
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "asset:fragment/K"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/K/1"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "contains",
+      "to": "part:fragment/K/1"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/K/2"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "contains",
+      "to": "part:fragment/K/2"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/K/3"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "contains",
+      "to": "part:fragment/K/3"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/K/4"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "contains",
+      "to": "part:fragment/K/4"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/K/5"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "contains",
+      "to": "part:fragment/K/5"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/K/6"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "contains",
+      "to": "part:fragment/K/6"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "motion:fragment/K/insert"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "has-animation",
+      "to": "motion:fragment/K/insert"
+    },
+    {
+      "from": "scene:fragment-panel",
+      "relation": "uses",
+      "to": "asset:fragment/K"
+    },
+    {
+      "from": "asset:fragment/K",
+      "relation": "governed-by",
+      "to": "rule:fragment-bits"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "asset:fragment/X"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/X/1"
+    },
+    {
+      "from": "asset:fragment/X",
+      "relation": "contains",
+      "to": "part:fragment/X/1"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/X/2"
+    },
+    {
+      "from": "asset:fragment/X",
+      "relation": "contains",
+      "to": "part:fragment/X/2"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/X/3"
+    },
+    {
+      "from": "asset:fragment/X",
+      "relation": "contains",
+      "to": "part:fragment/X/3"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "part:fragment/X/4"
+    },
+    {
+      "from": "asset:fragment/X",
+      "relation": "contains",
+      "to": "part:fragment/X/4"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "motion:fragment/X/insert"
+    },
+    {
+      "from": "asset:fragment/X",
+      "relation": "has-animation",
+      "to": "motion:fragment/X/insert"
+    },
+    {
+      "from": "scene:fragment-panel",
+      "relation": "uses",
+      "to": "asset:fragment/X"
+    },
+    {
+      "from": "asset:fragment/X",
+      "relation": "governed-by",
+      "to": "rule:fragment-bits"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "scene:board"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "motion:fragment/loss"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "motion:fleet/attack"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "motion:fleet/transfer"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "motion:fleet/reinforce"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "asset:capital"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "asset:hangar"
+    },
+    {
+      "from": "catalog:ciphex",
+      "relation": "includes",
+      "to": "asset:stars"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:turret"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:shield"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:boundary"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:attacker"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:interceptor"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:cell"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:system"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:capital"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:hangar"
+    },
+    {
+      "from": "scene:board",
+      "relation": "uses",
+      "to": "asset:stars"
+    },
+    {
+      "from": "motion:fragment/loss",
+      "relation": "animates",
+      "to": "asset:fragment/U"
+    },
+    {
+      "from": "motion:fragment/loss",
+      "relation": "animates",
+      "to": "asset:fragment/K"
+    },
+    {
+      "from": "motion:fragment/loss",
+      "relation": "animates",
+      "to": "asset:fragment/X"
+    },
+    {
+      "from": "motion:fleet/attack",
+      "relation": "animates",
+      "to": "asset:attacker"
+    },
+    {
+      "from": "motion:fleet/transfer",
+      "relation": "animates",
+      "to": "asset:attacker"
+    },
+    {
+      "from": "motion:fleet/reinforce",
+      "relation": "animates",
+      "to": "asset:attacker"
+    }
+  ],
+  "assets": {
+    "asset:fragment/K": {
+      "parts": [
+        "part:fragment/K/1",
+        "part:fragment/K/2",
+        "part:fragment/K/3",
+        "part:fragment/K/4",
+        "part:fragment/K/5",
+        "part:fragment/K/6"
+      ],
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "bits": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "renderer": "presentation/fragments.mjs"
+    },
+    "asset:fragment/X": {
+      "parts": [
+        "part:fragment/X/1",
+        "part:fragment/X/2",
+        "part:fragment/X/3",
+        "part:fragment/X/4"
+      ],
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "bits": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "renderer": "presentation/fragments.mjs"
+    }
+  }
+}

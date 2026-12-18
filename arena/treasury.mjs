@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {Contract,Interface,formatEther,getAddress} from 'ethers';
 import {newProvider,ensureSepolia,signerQueue} from './chain.mjs';
-import {gasBudget,guardFor,projection,serialQueue,slots,unresolvedRevert} from './capacity.mjs';
+import {guardFor,projection,serialQueue,unresolvedRevert} from './capacity.mjs';
 
 const address=name=>process.env[name]?getAddress(process.env[name]):null;
 export const payer=address('CIPHEX_SPONSOR');
@@ -40,7 +40,9 @@ export function coordinator(ranked){
   assert.equal(await wrapper.underlying(),mock);
   assert.equal(await wrapper.rate(),10n**12n);
   await mkdir(bankPath,{recursive:true});
-  const ledger=await signerQueue(provider,{deploymentMargin:15n,evidence:bankPath,budget:rows=>gasBudget(ranked.entries,rows),guard:guardFor(ranked.entries),window:slots});
+  // Match admission and pending nonce concurrency are independent. Ten games
+  // share the existing, journaled five-transaction sender window.
+  const ledger=await signerQueue(provider,{deploymentMargin:15n,evidence:bankPath,budget:null,guard:guardFor(ranked.entries),networkGasCeiling:true,window:5});
   assert.equal(ledger.address,payer);
   await ledger.reconcile();
   return {ledger,asset,wrapper,provider};

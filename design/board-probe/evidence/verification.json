@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-18",
+  "scope": "Experimental seven-cell sector, not live gameplay",
+  "unitTestCommand": "node --test design/board-probe/presentation.test.mjs",
+  "unitTestsPassed": 7,
+  "unitTestsFailed": 0,
+  "productionMapDefenceComparisons": 7668,
+  "productionMapDefenceMismatches": 0,
+  "sectorOwnershipConfigurationsChecked": 128,
+  "cdtd": {"records": 29, "relations": 36, "validator": "aeVea-Studio/studio/project_space.py"},
+  "browser": {
+    "url": "http://127.0.0.1:8799/design/board-probe/",
+    "errorAndWarningLogsObserved": [],
+    "initialState": {"targetDefence": 2, "uniqueTurretInstances": 18, "uMask": 3},
+    "checks": [
+      "Three attacking lanes, nine decorative attackers, three interceptors rendered",
+      "Main-map and focus attacker transforms identical at the same paused timeline instant",
+      "Switching to Strategy preserves VEGA selection and active order, removes animated ships and closes focus",
+      "Vertex -1,1 inspector identifies one turret serving NEXUS, LYRA and CYGNUS",
+      "Explicit success changes order to CUCERIT and removes active attack sprites",
+      "Explicit failure changes order to RESPINS, preserves target Defence 2 and removes active attack sprites",
+      "U completion updates HUD to 3/3 and opens the insertion panel",
+      "U 011 to 110 leaves count 2/3 and displays slot opacities 0,1,1",
+      "Zoom control changes 100% to 115% and back",
+      "Reduced motion disables muzzle flashes and projectile strokes",
+      "Narrow viewport has no horizontal document overflow; observed innerWidth 355, scrollWidth 341",
+      "Reset restores PREGATIT, U 2/3, 18 turrets and closed focus"
+    ],
+    "viewportOverrideReset": true,
+    "leftReadyForUser": true
+  },
+  "limitations": [
+    "No browser frame-rate benchmark was performed",
+    "The 97-cell map was validated for geometry and Defence, not rendered for a performance claim",
+    "Vector artwork is an executable first rendition, not complete visual parity with conceptual images",
+    "No blockchain, wallet, API or live-game integration is active"
+  ]
+}

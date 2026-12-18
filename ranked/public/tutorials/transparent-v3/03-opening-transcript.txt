@@ -1,0 +1,17 @@
+01 / THE FIRST TURN
+Before your first attack, identify your capital, reserve, and neighboring systems. Ownership and the defensive shield are public. Opposing troop counts are not. Read the actual starting reserve for your match, because the adaptive profile changes it with the round limit and seat count.
+
+02 / CONNECTED EXPANSION
+Your first capture should create a useful next turn. Prefer connected expansion with more than one promising continuation. Before committing, ask where that fleet can go afterward, and which route still links your new territory back to the capital. The nearest target is not always the best opening.
+
+03 / ATTACK MATH
+A capture requires strictly more attacking strength than the defending troops plus the public shield. An active capital can also defend with its reserve. Equality is a failed capture. On a valid repelled attack, one troop from the first source is donated to the defender. Blind repetition can make the target harder.
+
+04 / SOURCES AND RESERVE
+Keep at least one troop in every attacking source. Use reserve to reinforce a connected system you own, subject to the destination limit. Spending reserve also reduces what remains available to protect the capital. An early expansion is valuable only if your position can support it.
+
+05 / FRAGMENTS
+Capturing territory can reveal fragments. In this ruleset, U has three distinct pieces, K has six, and X has four. Duplicate K pieces do not turn into U. Track which pieces you actually control and keep their systems connected; do not choose a route using information your player cannot see.
+
+OPENING CHECKLIST
+Before confirming, check four things: a connected route, a legal contribution, a capital you can still protect, and a useful next target. After the other players act, review what changed. Your opening plan should adapt to the board, not force the same sequence every game.

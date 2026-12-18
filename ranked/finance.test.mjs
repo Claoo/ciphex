@@ -65,3 +65,66 @@ test('equal totals share a place and an unavailable closing view is unranked',()
   [1,5],[1,5],[3,0],[null,null],
  ]);
 });
+
+test('v9 seatFinances separates total position from linked protectedPosition and withdrawable',()=>{
+ const map={
+  n:2,homes:[0,4],linkedSupply:true,
+  links:[
+   [1,-1,-1,-1,-1,-1],
+   [2,-1,-1,0,-1,-1],
+   [3,-1,-1,1,-1,-1],
+   [4,-1,-1,2,-1,-1],
+   [3,-1,-1,-1,-1,-1],
+  ],
+ };
+ const owners=[0,0,1,0,1];
+ const view={reserve:10,balances:{0:6,1:4,3:12},types:7168};
+ const fin=seatFinances(economy,view,true,{board:map,owners,seat:0});
+ assert.deepEqual(fin,{
+  invested:32.5,
+  position:16,
+  protectedPosition:10,
+  profit:-16.5,
+  paid:0,
+  withdrawable:10,
+ });
+ assert.equal(seatFinances(economy,{...view,types:1023},true,{board:map,owners,seat:0}).withdrawable,0);
+});
+
+test('v9 finalStandings applies Q1:B noDrawRefund, Q2:A winner loot, and never inflates non-U losers',()=>{
+ const map={
+  n:3,homes:[0,3,5],linkedSupply:true,
+  links:[
+   [1,-1,-1,-1,-1,-1],
+   [2,-1,-1,0,-1,-1],
+   [3,-1,-1,1,-1,-1],
+   [4,-1,-1,2,-1,-1],
+   [5,-1,-1,3,-1,-1],
+   [4,-1,-1,-1,-1,-1],
+  ],
+ };
+ const owners=[0,0,1,1,0,2];
+ const frame={
+  winner:1,alive:0b011,owners,
+  views:[
+   {reserve:10,balances:{0:8,1:4,4:14},types:1023},
+   {reserve:4,balances:{2:6,3:6},types:8191},
+   {reserve:20,balances:{},types:0,paid:12},
+  ],
+ };
+ const settlement={
+  payouts:[
+   {protected:0,prize:0,loot:0,stakeRefund:0,paid:0},
+   {protected:8,prize:45,loot:18,stakeRefund:0,paid:71},
+   {protected:0,prize:0,loot:0,stakeRefund:0,paid:0},
+  ],
+ };
+ const rows=finalStandings(economy,frame,3,settlement,{version:9,board:map});
+ assert.deepEqual(rows.map(({seat,place,position,protectedPosition,loot,stakeRefund,total,paid})=>[
+  seat,place,position,protectedPosition,loot,stakeRefund,total,paid,
+ ]),[
+  [1,1,8,8,18,0,71,71],
+  [2,2,0,0,0,0,12,12],
+  [0,3,18,11,0,0,0,0],
+ ]);
+});
